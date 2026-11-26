@@ -1,42 +1,35 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta http-equiv="content-type" content="text/html; charset=utf-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Адаптивный тренажёр слепой печати</title>
-<link rel="stylesheet" href="style.css">
-<script src="script.js"></script>
-<!--
-  Бонусная картинка: положите файлы images/001.jpg ... images/999.jpg
-  Если папки/файла нет — рисуется запасная процедурная картинка.
--->
+<title>KeyExam — адаптивный тренажёр слепой печати</title>
+<link href="style.css" rel="stylesheet">
 </head>
 <body>
-<div class="redV">
-  <div id="menu">
-    <ul class="MenuBarHorizontal">
-      <li><a href="#" id="startS">Start</a></li>
-      <li class="lvlLi"><span class="lvlLabel">Стартовый уровень:</span>
-        <select id="levelSel"></select></li>
-      <li><a href="#" id="resetStats">Сброс статистики</a></li>
-    </ul>
-  </div>
-
-  <h1>Адаптивный тренажёр слепой печати</h1>
-  <noscript><p class="aRed">В браузере отключён JavaScript!</p></noscript>
-
-  <div id="red">
-    <div id="leftRed"></div>
-    <div id="redRight"></div>
-  </div>
-  <div id="barSt"></div>
-
-  <div id="notice"></div>
-  <div id="statLine">Пробел — старт, Esc — пауза</div>
-
-  <div id="picWrap"><canvas id="picCanvas"></canvas></div>
-
-  <div id="keyboard"></div>
+<div id="menu">
+  <ul>
+    <li><a href="#" id="startS">Старт</a></li>
+    <li><a href="#" id="resetS">Сброс статистики</a></li>
+  </ul>
+  <label>Режим:
+    <select id="modeSel">
+      <option value="lat">Латиница</option>
+      <option value="ru">Русский</option>
+      <option value="mix">Смешанный</option>
+    </select>
+  </label>
+  <label>Уровень: <select id="lvlSel"></select></label>
+  <div id="langInd"></div>
 </div>
+<h1 id="lessonTitle"></h1>
+<div id="notify"></div>
+<div id="red"><div id="leftRed"></div><div id="redRight"></div></div>
+<div id="barSt"></div>
+<div id="bottom">
+  <div id="kbWrap"><div id="kb"></div></div>
+  <div id="imgBox"><img id="bigImg" alt=""><div id="grid"></div></div>
+</div>
+<script src="script.js"></script>
 </body>
 </html>

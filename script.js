@@ -1,469 +1,521 @@
 'use strict';
 
-/* =====================================================
-   Адаптивный клавиатурный тренажёр (форк урока 1 Stamina)
-   ===================================================== */
+/* ===== Настройки (можно менять) ===== */
+const SESSION_LEN   = 400;   // длина урока, символов
+const REVIEW_PROB   = 0.30;  // доля повторов ранее пройденных символов
+const REVIEW_CHECK  = 20;    // каждые сколько повторов проверяем точность
+const DEMOTE_ACC    = 0.60;  // порог точности повторов для авто-снижения уровня
+const IMG_MIN       = 50;    // старт. плотность сетки, квадратов (минимум)
+const IMG_START_MAX = 80;    // старт. плотность (максимум)
+const IMG_MAX       = 150;   // потолок плотности
+const ERR_EVERY     = 3;     // рост плотности каждые N ошибок
+const ERR_STEP      = [10, 15, 18]; // рост по циклу
+const IMG_NEXT_AFTER = 5;    // нажатий после полного открытия до новой картинки
+const IMG_DIR = 'images';    // папка: images/001.jpg ... images/999.jpg
+const LS_STATS = 'keyexam_stats_v3';
+const LS_LEVEL = 'keyexam_level_v3';
+const LS_MODE  = 'keyexam_mode_v3';
 
-/* ---------- Уровни символов ---------- */
-var LEVELS = [
-  { name: '1. df jk',  chars: ['f', 'j', 'd', 'k'] },
-  { name: '2. sl a;',  chars: ['s', 'l', 'a', ';'] },
-  { name: '3. gh ei',  chars: ['g', 'h', 'e', 'i'] },
-  { name: '4. ru ty',  chars: ['r', 'u', 't', 'y'] },
-  { name: '5. wo qp',  chars: ['w', 'o', 'q', 'p'] },
-  { name: '6. vm bn',  chars: ['v', 'm', 'b', 'n'] },
-  { name: '7. c, x.',  chars: ['c', ',', 'x', '.'] },
-  { name: '8. z /',    chars: ['z', '/'] }
+/* ===== Уровни ===== */
+const LEVELS = {
+  en: [
+    ['f','j'],
+    ['d','k'],
+    ['g','h'],
+    ['t','y'],
+    ['e','i'],
+    ['r','u'],
+    ['s','l','a','o'],
+    ['w','v','n','m','q','p'],
+    ['c','x','z','b',',','.'],
+    ['1','2','3','4','5','6','7','8','9','0','-','=','[',']',';','\'','/','\\']
+  ],
+  ru: [
+    ['ф','в','а','о'],
+    ['л','д'],
+    ['ы','е'],
+    ['п','р'],
+    ['у','и'],
+    ['т','н'],
+    ['й','к','ц','м'],
+    ['я','ч','с','г','ш','щ'],
+    ['з','х','ь','э','ю','ж','ъ','ё'],
+    ['1','2','3','4','5','6','7','8','9','0','-','=','.','/']
+  ]
+};
+
+/* ===== Клавиатура: [код клавиши, подпись "лат/рус"] ===== */
+const KEY_ROWS = [
+  [['Escape','Esc'],['F1','F1'],['F2','F2'],['F3','F3'],['F4','F4'],['F5','F5'],
+   ['F6','F6'],['F7','F7'],['F8','F8'],['F9','F9'],['F10','F10'],['F11','F11'],['F12','F12']],
+  [['Backquote','`/ё'],['Digit1','1'],['Digit2','2'],['Digit3','3'],['Digit4','4'],
+   ['Digit5','5'],['Digit6','6'],['Digit7','7'],['Digit8','8'],['Digit9','9'],['Digit0','0'],
+   ['Minus','-'],['Equal','='],['Backspace','Backspace']],
+  [['Tab','Tab'],['KeyQ','q/й'],['KeyW','w/ц'],['KeyE','e/у'],['KeyR','r/к'],
+   ['KeyT','t/е'],['KeyY','y/н'],['KeyU','u/г'],['KeyI','i/ш'],['KeyO','o/щ'],
+   ['KeyP','p/з'],['BracketLeft','[/х'],['BracketRight',']/ъ'],['Backslash','\\/']],
+  [['CapsLock','Caps'],['KeyA','a/ф'],['KeyS','s/ы'],['KeyD','d/в'],['KeyF','f/а'],
+   ['KeyG','g/п'],['KeyH','h/р'],['KeyJ','j/о'],['KeyK','k/л'],['KeyL','l/д'],
+   ['Semicolon',';/ж'],['Quote','\'/э'],['Enter','Enter']],
+  [['ShiftLeft','Shift'],['KeyZ','z/я'],['KeyX','x/ч'],['KeyC','c/с'],['KeyV','v/м'],
+   ['KeyB','b/и'],['KeyN','n/т'],['KeyM','m/ь'],['Comma',',/б'],['Period','./ю'],
+   ['Slash','/.'],['ShiftRight','Shift']],
+  [['ControlLeft','Ctrl'],['MetaLeft','Win'],['AltLeft','Alt'],['Space',' '],
+   ['AltRight','Alt'],['MetaRight','Win'],['ContextMenu','Меню'],['ControlRight','Ctrl']]
 ];
 
-const SESSION_LEN   = 400;   // символов за один урок
-const RUN_MIN       = 1;     // минимальная серия одинаковых символов
-const RUN_MAX       = 4;     // максимальная серия
-const REVIEW_PROB   = 0.30;  // доля повторов символов с пройденных уровней
-const DEMOTE_REVIEW = 20;    // сколько повторов старых символов до проверки
-const DEMOTE_ACC    = 0.60;  // ниже этой точности уровень снижается
-
-/* ---------- Бонусная картинка ---------- */
-const PIC_COLS      = 10;    // столбцов квадратов
-const PIC_ROWS_MIN  = 5;     // стартовая сетка: 50-80 квадратов
-const PIC_ROWS_MAX  = 8;
-const ERR_STEP      = 3;     // каждые N ошибок сетка уплотняется
-const ERR_GROW      = [10, 15, 18]; // на сколько квадратов растёт поле
-const PIC_MAX_TOTAL = 500;   // потолок числа квадратов
-
-/* ---------- Хранилище ---------- */
-const STORE_KEY = 'keyexam_v1';
-
-/* ===================== Статистика символов ===================== */
-
-let stats = {};
-try { stats = JSON.parse(localStorage.getItem(STORE_KEY + '.stats')) || {}; } catch (e) { stats = {}; }
-
-function saveStats() {
-  try { localStorage.setItem(STORE_KEY + '.stats', JSON.stringify(stats)); } catch (e) {}
-}
-function statOf(ch) {
-  if (!stats[ch]) stats[ch] = { ok: 0, err: 0 };
-  return stats[ch];
-}
-
-/* Вес символа при выборе следующего: ошибочные — чаще,
-   уверенно набранные — реже, но не исчезают совсем. */
-function weight(ch) {
-  const s = stats[ch];
-  if (!s || (!s.ok && !s.err)) return 1;
-  return Math.max(0.15, (1 + s.err * 2) / (1 + s.ok * 0.35));
-}
-
-function worstChars(n) {
-  return Object.keys(stats)
-    .filter(function (ch) { return stats[ch].err > 0; })
-    .sort(function (a, b) {
-      return (stats[b].err / (stats[b].ok + 1)) - (stats[a].err / (stats[a].ok + 1));
-    })
-    .slice(0, n)
-    .map(function (ch) {
-      const s = stats[ch];
-      const total = s.ok + s.err;
-      const pct = total ? Math.round(s.err * 100 / total) : 0;
-      return ch + ' (' + pct + '%)';
-    });
-}
-
-/* ===================== Состояние ===================== */
-
-let curLevel = 1;
-try {
-  curLevel = Math.min(LEVELS.length, Math.max(1, parseInt(localStorage.getItem(STORE_KEY + '.level'), 10) || 1));
-} catch (e) { curLevel = 1; }
-curLevel--; // в индексацию с нуля
-
-let txtRight = '', sources = [], strLeft = '', charRight = ' ';
-let rightAns = 0, wrongAns = 0, trigSt = 0, time1 = 0, timeDuration = 0;
-let reviewOk = 0, reviewErr = 0;
-let pressedEl = null, neededEl = null, noticeTimer = null;
-
-const pic = { img: null, fallback: null, cols: PIC_COLS, rows: PIC_ROWS_MAX, total: 65, revealed: new Set() };
-let errStepIdx = 0, errsSinceStep = 0;
-
-/* ===================== Генерация текста урока ===================== */
-
-function pickChar(pool) {
-  let total = 0;
-  const w = pool.map(function (c) { const x = weight(c); total += x; return x; });
-  let r = Math.random() * total;
-  for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
-  return pool[pool.length - 1];
-}
-
-function buildSession() {
-  const cur = LEVELS[curLevel].chars;
-  const review = [];
-  for (let i = 0; i < curLevel; i++) review.push.apply(review, LEVELS[i].chars);
-
-  let text = '', src = [];
-  while (text.length < SESSION_LEN) {
-    const useReview = review.length && Math.random() < REVIEW_PROB;
-    const pool = useReview ? review : cur;
-    const ch = pickChar(pool);
-    const maxRun = Math.min(RUN_MAX, SESSION_LEN - text.length);
-    let run = RUN_MIN + Math.floor(Math.random() * (maxRun - RUN_MIN + 1));
-    run = Math.min(run, maxRun);
-    for (let i = 0; i < run; i++) { text += ch; src.push(useReview ? 'review' : 'cur'); }
-    if (Math.random() < 0.55) { text += ' '; src.push('cur'); }
-  }
-
-  txtRight = text; sources = src;
-  charRight = txtRight[0];
-  strLeft = '';
-  rightAns = 0; wrongAns = 0; trigSt = 0; timeDuration = 0;
-  reviewOk = 0; reviewErr = 0;
-  renderLine();
-  document.getElementById('barSt').style.width = '0%';
-  document.getElementById('startS').textContent = 'Start';
-  updateStatLine();
-}
-
-/* ===================== Скорость и оценки ===================== */
-
-function myTime() {
-  const time2 = new Date().getTime();
-  timeDuration = timeDuration + (time2 - time1) / 1000;
-}
-function speedSt() {
-  if (timeDuration <= 0) return 0;
-  return (rightAns * 60 / timeDuration).toFixed(0);
-}
-function mistakes() {
-  let zz = rightAns > 0 ? wrongAns * 100 / rightAns : wrongAns * 100;
-  return zz.toFixed(1);
-}
-function mark() {
-  let zz = Math.floor(6 - parseFloat(mistakes()));
-  if (zz > 5) zz = 5;
-  if (zz < 0) zz = 0;
-  if (speedSt() < 100 && zz > 2) zz = 'набирайте быстрее, пока не «3»';
-  if (speedSt() < 60) zz = 'слишком медленно, нужна практика';
-  return zz;
-}
-
-/* ===================== Отображение строки ===================== */
-
-function renderLine() {
-  document.getElementById('leftRed').textContent = strLeft.slice(-12);
-  document.getElementById('redRight').textContent = txtRight.slice(0, 16);
-  showNeeded(charRight);
-}
-
-function notice(text) {
-  const el = document.getElementById('notice');
-  el.textContent = text;
-  if (noticeTimer) clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(function () { el.textContent = ''; }, 5000);
-}
-
-function updateStatLine() {
-  const el = document.getElementById('statLine');
-  const worst = worstChars(3);
-  el.textContent = 'Уровень: ' + LEVELS[curLevel].name +
-    (worst.length ? '  ·  Слабые символы: ' + worst.join(', ') : '  ·  Ошибок пока не было');
-}
-
-/* ===================== Уровни ===================== */
-
-function setLevel(i) {
-  curLevel = Math.max(0, Math.min(LEVELS.length - 1, i));
-  try { localStorage.setItem(STORE_KEY + '.level', String(curLevel + 1)); } catch (e) {}
-  const sel = document.getElementById('levelSel');
-  if (sel) sel.value = String(curLevel + 1);
-  updateStatLine();
-}
-
-function fillLevelSelect() {
-  const sel = document.getElementById('levelSel');
-  sel.innerHTML = '';
-  LEVELS.forEach(function (l, i) {
-    const o = document.createElement('option');
-    o.value = String(i + 1);
-    o.textContent = l.name + (i > 0 ? '  (с повторами предыдущих)' : '');
-    sel.appendChild(o);
-  });
-  sel.value = String(curLevel + 1);
-}
-
-/* Символы с пройденных уровней проверяются «фоном»;
-   при плохой точности уровень снижается. */
-function reviewTick(good) {
-  if (good) reviewOk++; else reviewErr++;
-  const total = reviewOk + reviewErr;
-  if (total >= DEMOTE_REVIEW) {
-    const acc = reviewOk / total;
-    reviewOk = 0; reviewErr = 0;
-    if (acc < DEMOTE_ACC && curLevel > 0) {
-      setLevel(curLevel - 1);
-      notice('Много ошибок на повторах старых символов — уровень снижен до «' + LEVELS[curLevel].name + '»');
+const charToCode = {};
+(function buildMap(){
+  const multi = ['Minus','Equal','BracketLeft','BracketRight','Backslash',
+                 'Semicolon','Quote','Comma','Period','Slash'];
+  for (const row of KEY_ROWS) for (const [code, label] of row) {
+    if (code.indexOf('Key') === 0) {
+      const p = label.split('/');
+      charToCode[p[0].toLowerCase()] = code;
+      if (p[1]) charToCode[p[1].toLowerCase()] = code;
+    } else if (/^Digit\d$/.test(code)) {
+      charToCode[label] = code;
+    } else if (multi.indexOf(code) >= 0) {
+      const p = label.split('/');
+      if (p[0]) charToCode[p[0]] = code;
+      if (p[1]) charToCode[p[1]] = code;
+    } else if (code === 'Space') {
+      charToCode[' '] = 'Space';
     }
   }
+})();
+
+/* ================= DOM ================= */
+const elLeft   = document.getElementById('leftRed');
+const elRight  = document.getElementById('redRight');
+const elBar    = document.getElementById('barSt');
+const elInd    = document.getElementById('langInd');
+const elNotify = document.getElementById('notify');
+const elTitle  = document.getElementById('lessonTitle');
+const elStart  = document.getElementById('startS');
+const elMode   = document.getElementById('modeSel');
+const elLvl    = document.getElementById('lvlSel');
+const elReset  = document.getElementById('resetS');
+const imgBox   = document.getElementById('imgBox');
+const bigImg   = document.getElementById('bigImg');
+const gridEl   = document.getElementById('grid');
+
+/* ================= Состояние ================= */
+function loadJSON(key, def) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    return (v === null || v === undefined) ? def : v;
+  } catch (e) { return def; }
 }
+let stats = loadJSON(LS_STATS, null);
+if (!stats || !stats.en || !stats.ru) stats = { en: {}, ru: {} };
+let level = loadJSON(LS_LEVEL, null);
+if (!level || typeof level.lat !== 'number' || typeof level.ru !== 'number') level = { lat: 0, ru: 0 };
+let mode = loadJSON(LS_MODE, 'lat');
+if (['lat','ru','mix'].indexOf(mode) < 0) mode = 'lat';
 
-/* ===================== Бонусная картинка ===================== */
+let txt = '', pos = 0, leftStr = '', rightAns = 0, wrongAns = 0;
+let timeDur = 0, t1 = 0, running = false, needNew = false;
+let curSets = { en: new Set(), ru: new Set() };
+let revSets = { en: new Set(), ru: new Set() };
+let revCount = { en: 0, ru: 0 }, revErr = { en: 0, ru: 0 };
+let imgIdx = 0, density = 60, openRatio = 0, totalCells = 0, openedCells = 0;
+let openDone = false, afterOpenLeft = 0, errSince = 0, errCycle = 0;
+let notifyTimer = null;
 
-function newPicture() {
-  pic.img = null; pic.fallback = null;
-  pic.revealed = new Set();
-  pic.rows = PIC_ROWS_MIN + Math.floor(Math.random() * (PIC_ROWS_MAX - PIC_ROWS_MIN + 1));
-  pic.total = pic.cols * pic.rows;
-  const n = 1 + Math.floor(Math.random() * 999);
-  const img = new Image();
-  img.onload = function () { pic.img = img; drawPic(); };
-  img.onerror = function () { pic.fallback = makeFallback(); drawPic(); };
-  img.src = 'images/' + String(n).padStart(3, '0') + '.jpg';
+function saveStats() { localStorage.setItem(LS_STATS, JSON.stringify(stats)); }
+function saveLevel() { localStorage.setItem(LS_LEVEL, JSON.stringify(level)); }
+
+function esc(s)    { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function nbsp(s)   { return esc(s).replace(/ /g,'&nbsp;'); }
+function alphaOf(ch) {
+  if (/^[a-z]$/.test(ch)) return 'en';
+  if (/^[а-яё]$/.test(ch)) return 'ru';
+  return null;
 }
+function levelKeyOf(a) { return a === 'en' ? 'lat' : 'ru'; }
 
-/* Запасная картинка, если папки images нет */
-function makeFallback() {
-  const c = document.createElement('canvas');
-  c.width = 900; c.height = 360;
-  const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 900, 360);
-  g.addColorStop(0, '#ffb347'); g.addColorStop(0.5, '#ff6f91'); g.addColorStop(1, '#6a5acd');
-  x.fillStyle = g; x.fillRect(0, 0, 900, 360);
-  for (let i = 0; i < 30; i++) {
-    x.beginPath();
-    x.arc(Math.random() * 900, Math.random() * 360, 15 + Math.random() * 90, 0, Math.PI * 2);
-    x.fillStyle = 'rgba(255,255,255,' + (0.04 + Math.random() * 0.3).toFixed(3) + ')';
-    x.fill();
-  }
-  return c;
+/* ================= Адаптивные веса ================= */
+function weight(ch, a) {
+  const st = stats[a][ch];
+  if (!st) return 1;
+  return Math.max(0.15, (1 + st.e * 2) / (1 + st.s * 0.35));
 }
-
-function revealOne() {
-  const total = pic.cols * pic.rows;
-  if (pic.revealed.size >= total) return;
-  let idx, guard = 0;
-  do { idx = Math.floor(Math.random() * total); } while (pic.revealed.has(idx) && guard++ < total * 3);
-  pic.revealed.add(idx);
-  drawPic();
+function bumpStat(ch, ok) {
+  const a = alphaOf(ch);
+  if (!a) return;
+  const st = stats[a][ch] || (stats[a][ch] = { s: 0, e: 0 });
+  if (ok) st.s++; else st.e++;
+  saveStats();
 }
-
-/* Каждые ERR_STEP ошибок поле вырастает: квадраты мельчают,
-   уже открытые участки сохраняются по долям. */
-function onError() {
-  errsSinceStep++;
-  if (errsSinceStep < ERR_STEP) return;
-  errsSinceStep = 0;
-
-  pic.total = Math.min(pic.total + ERR_GROW[errStepIdx % ERR_GROW.length], PIC_MAX_TOTAL);
-  errStepIdx++;
-
-  const oldRows = pic.rows, oldCols = pic.cols;
-  const newRows = Math.min(Math.ceil(pic.total / oldCols), 15);
-  if (newRows === oldRows) { drawPic(); return; }
-
-  const oldSet = pic.revealed, oldTotal = oldCols * oldRows;
-  const newTotal = oldCols * newRows;
-  const frac = oldTotal ? oldSet.size / oldTotal : 0;
-
-  const newSet = new Set();
-  for (let y = 0; y < newRows; y++) {
-    for (let x = 0; x < oldCols; x++) {
-      const oy = Math.min(oldRows - 1, Math.floor(y / newRows * oldRows));
-      if (oldSet.has(oy * oldCols + x)) newSet.add(y * oldCols + x);
-    }
-  }
-  const target = Math.floor(frac * newTotal);
-  let guard = 0;
-  while (newSet.size < target && guard++ < newTotal * 3) {
-    newSet.add(Math.floor(Math.random() * newTotal));
-  }
-  pic.revealed = newSet;
-  pic.rows = newRows;
-  drawPic();
+function pick(items) {
+  let sum = 0;
+  for (const it of items) sum += it.w;
+  let r = Math.random() * sum;
+  for (const it of items) { r -= it.w; if (r <= 0) return it; }
+  return items[items.length - 1];
 }
-
-function drawPic() {
-  const cv = document.getElementById('picCanvas');
-  const w = cv.clientWidth || 800, h = cv.clientHeight || 190;
-  if (cv.width !== w) cv.width = w;
-  if (cv.height !== h) cv.height = h;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, w, h);
-
-  const src = pic.img || pic.fallback;
-  if (src) {
-    const s = Math.max(w / src.width, h / src.height);
-    const dw = src.width * s, dh = src.height * s;
-    ctx.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
-  } else {
-    ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#777'; ctx.font = '16px tahoma';
-    ctx.fillText('Положите картинки в папку images: 001.jpg ... 999.jpg', 14, h / 2);
-  }
-
-  const cw = w / pic.cols, chh = h / pic.rows;
-  ctx.fillStyle = '#000';
-  for (let y = 0; y < pic.rows; y++) {
-    for (let x = 0; x < pic.cols; x++) {
-      if (!pic.revealed.has(y * pic.cols + x)) {
-        ctx.fillRect(x * cw + 1, y * chh + 1, cw - 2, chh - 2);
+function lessonItems() {
+  const arr = [];
+  const alphas = mode === 'lat' ? ['en'] : mode === 'ru' ? ['ru'] : ['en','ru'];
+  for (const a of alphas) {
+    const lk = levelKeyOf(a);
+    for (let i = 0; i < LEVELS[a].length && i <= level[lk]; i++) {
+      const cur = (i === level[lk]);
+      for (const ch of LEVELS[a][i]) {
+        arr.push({ ch: ch, alpha: a, review: !cur, w: weight(ch, a) * (cur ? 1 : REVIEW_PROB) });
       }
     }
   }
+  arr.push({ ch: ' ', alpha: null, review: false, w: 0.8 });
+  return arr;
 }
 
-/* ===================== Клавиатура ===================== */
+/* ================= Урок ================= */
+function levelStr() {
+  return mode === 'mix' ? String(level.lat) + String(level.ru)
+                        : String(level[levelKeyOf(mode === 'lat' ? 'en' : 'ru')]);
+}
+function modeTitle() {
+  return mode === 'lat' ? 'латиница' : mode === 'ru' ? 'русский' : 'смешанный';
+}
+function newLesson() {
+  const items = lessonItems();
+  txt = ''; let sinceSpace = 0;
+  curSets = { en: new Set(), ru: new Set() };
+  revSets = { en: new Set(), ru: new Set() };
+  for (let i = 0; i < SESSION_LEN; i++) {
+    const it = pick(items);
+    if (it.ch === ' ') {
+      if (sinceSpace >= 1 && i < SESSION_LEN - 4) { txt += ' '; sinceSpace = 0; }
+      continue;
+    }
+    txt += it.ch; sinceSpace++;
+    if (it.review) revSets[it.alpha].add(it.ch); else curSets[it.alpha].add(it.ch);
+  }
+  pos = 0; leftStr = ''; rightAns = 0; wrongAns = 0;
+  revCount = { en: 0, ru: 0 }; revErr = { en: 0, ru: 0 };
+  density = IMG_MIN + Math.round(Math.random() * (IMG_START_MAX - IMG_MIN));
+  errSince = 0; errCycle = 0; openRatio = 0; openDone = false; needNew = false;
+  renderLine(); setRequired(txt.charAt(0)); updateIndicator();
+  elTitle.textContent = 'Урок: ' + modeTitle() + ', уровень ' + levelStr();
+  nextImage();
+}
+function rebuildTail() {
+  const remaining = SESSION_LEN - pos;
+  if (remaining <= 0) { newLesson(); return; }
+  const items = lessonItems();
+  let t = '', sinceSpace = 0;
+  for (let i = 0; i < remaining; i++) {
+    const it = pick(items);
+    if (it.ch === ' ') { if (sinceSpace >= 1) { t += ' '; sinceSpace = 0; } continue; }
+    t += it.ch; sinceSpace++;
+  }
+  txt = txt.slice(0, pos) + t;
+  curSets = { en: new Set(), ru: new Set() };
+  revSets = { en: new Set(), ru: new Set() };
+  const tail = txt.slice(pos);
+  for (const ch of tail) {
+    const a = alphaOf(ch);
+    if (!a) continue;
+    if (LEVELS[a][level[levelKeyOf(a)]] && LEVELS[a][level[levelKeyOf(a)]].indexOf(ch) >= 0)
+      curSets[a].add(ch);
+    else revSets[a].add(ch);
+  }
+  setRequired(txt.charAt(pos)); updateIndicator();
+}
 
-const KB_ROWS = [
-  ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='],
-  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', '\\'],
-  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"],
-  ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/'],
-  ['space']
-];
-const kbMap = {};
+/* ================= Отрисовка ================= */
+function renderLine() {
+  elLeft.innerHTML = nbsp(leftStr.slice(-14));
+  elRight.innerHTML = nbsp(txt.slice(pos, pos + 18));
+  elBar.style.width = (rightAns * 98 / SESSION_LEN) + '%';
+}
+function updateIndicator() {
+  const ch = txt.charAt(pos);
+  if (!ch) { elInd.textContent = ''; return; }
+  const a = alphaOf(ch);
+  if (mode === 'mix') {
+    elInd.textContent = a === 'en' ? 'MIX·EN' : a === 'ru' ? 'MIX·RU' : 'MIX';
+  } else {
+    elInd.textContent = a === 'en' ? 'EN' : a === 'ru' ? 'RU' : '';
+  }
+}
+function setRequired(ch) {
+  const prev = document.querySelector('.key.req');
+  if (prev) prev.classList.remove('req');
+  if (ch === undefined || ch === '') return;
+  const code = charToCode[ch.toLowerCase()];
+  if (code) {
+    const k = document.querySelector('.key[data-code="' + code + '"]');
+    if (k) k.classList.add('req');
+  }
+}
+let flashTimer = null;
+function flashPressed(code) {
+  if (!code) return;
+  const k = document.querySelector('.key[data-code="' + code + '"]');
+  if (!k) return;
+  k.classList.add('pressed');
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(function(){ k.classList.remove('pressed'); }, 250);
+}
+function notify(msg) {
+  elNotify.textContent = msg;
+  elNotify.classList.add('warn');
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(function(){
+    elNotify.textContent = ''; elNotify.classList.remove('warn');
+  }, 5000);
+}
 
-function buildKeyboard() {
-  const kb = document.getElementById('keyboard');
-  kb.innerHTML = '';
-  KB_ROWS.forEach(function (row) {
+/* ================= Клавиатура ================= */
+function buildKb() {
+  const kb = document.getElementById('kb');
+  for (const row of KEY_ROWS) {
     const r = document.createElement('div');
-    r.className = 'kb-row';
-    row.forEach(function (k) {
-      const d = document.createElement('div');
-      d.className = 'kb-key' + (k === 'space' ? ' wide' : '');
-      d.dataset.key = k;
-      d.textContent = k === 'space' ? 'Space' : k;
-      kbMap[k] = d;
-      r.appendChild(d);
-    });
+    r.className = 'krow';
+    for (const [code, label] of row) {
+      const k = document.createElement('div');
+      k.className = 'key';
+      k.dataset.code = code;
+      if (code === 'KeyF' || code === 'KeyJ') k.classList.add('home');
+      if (code.indexOf('Key') === 0 && label.indexOf('/') >= 0) {
+        const p = label.split('/');
+        k.innerHTML = '<span class="lat">' + esc(p[0]) + '</span>' +
+                      '<span class="ru">' + esc(p[1] || '') + '</span>';
+      } else {
+        k.textContent = label;
+      }
+      r.appendChild(k);
+    }
     kb.appendChild(r);
-  });
-}
-
-function showNeeded(ch) {
-  if (neededEl) neededEl.classList.remove('needed');
-  neededEl = kbMap[ch === ' ' ? 'space' : ch] || null;
-  if (neededEl) neededEl.classList.add('needed');
-}
-
-function flashPressed(ch) {
-  if (pressedEl) pressedEl.classList.remove('pressed');
-  pressedEl = kbMap[ch === ' ' ? 'space' : ch] || null;
-  if (pressedEl) {
-    pressedEl.classList.add('pressed');
-    setTimeout(function () {
-      if (pressedEl) { pressedEl.classList.remove('pressed'); pressedEl = null; }
-    }, 250);
   }
 }
 
-/* ===================== Ход урока ===================== */
-
-function startRun() {
-  trigSt = 1;
-  time1 = new Date().getTime();
-  document.getElementById('startS').textContent = 'Stop';
-}
-
-function startStop() {
-  if (trigSt === 1) pauseNow(); else startRun();
-}
-
-function pauseNow() {
-  if (trigSt !== 1) return;
-  myTime();
-  if (confirm('Result:\n\nНабрано: ' + rightAns +
-              '\nСкорость: ' + speedSt() + ' зн/мин' +
-              '\nОшибки: ' + mistakes() + '%' + '\n\nПродолжить?')) {
-    time1 = new Date().getTime();
-  } else {
-    newPicture();
-    buildSession();
-    notice('Урок перегенерирован с учётом вашей статистики');
+/* ================= Бонусная картинка ================= */
+function pad3(n) { return String(n).padStart(3, '0'); }
+function genImage() {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 480;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 640, 480);
+  grad.addColorStop(0, 'hsl(' + (Math.random() * 360 | 0) + ',60%,55%)');
+  grad.addColorStop(1, 'hsl(' + (Math.random() * 360 | 0) + ',60%,30%)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 640, 480);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = 'hsla(' + (Math.random() * 360 | 0) + ',70%,60%,.35)';
+    g.beginPath();
+    g.arc(Math.random() * 640, Math.random() * 480, 20 + Math.random() * 80, 0, 7);
+    g.fill();
   }
+  return c.toDataURL();
 }
-
-function finishLesson() {
-  myTime();
-  const again = confirm('Result:\n\nНабрано: ' + rightAns +
-                        '\nСкорость: ' + speedSt() + ' зн/мин' +
-                        '\nОшибки: ' + mistakes() + '%' +
-                        '\nОценка: ' + mark() + '\n\nПройти урок заново?');
-  if (again) {
-    newPicture();
-    buildSession();
-    startRun();
-  } else {
-    trigSt = 0;
-    document.getElementById('startS').textContent = 'Start';
+function nextImage() {
+  imgIdx++; if (imgIdx > 999) imgIdx = 1;
+  openRatio = 0; openDone = false;
+  const probe = new Image();
+  probe.onload  = function(){ bigImg.src = probe.src;  cover(); };
+  probe.onerror = function(){ bigImg.src = genImage(); cover(); };
+  probe.src = IMG_DIR + '/' + pad3(imgIdx) + '.jpg';
+}
+function cover() {
+  const r = imgBox.getBoundingClientRect();
+  gridEl.innerHTML = '';
+  const size = Math.sqrt(r.width * r.height / Math.max(1, density));
+  const cols = Math.max(1, Math.round(r.width / size));
+  const rows = Math.max(1, Math.round(r.height / size));
+  totalCells = cols * rows;
+  const cw = r.width / cols, chh = r.height / rows;
+  const cells = [];
+  for (let c = 0; c < cols; c++) for (let rr = 0; rr < rows; rr++) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    d.style.left = (c * cw) + 'px';
+    d.style.top  = (rr * chh) + 'px';
+    d.style.width = cw + 'px';
+    d.style.height = chh + 'px';
+    gridEl.appendChild(d);
+    cells.push(d);
   }
+  const n = Math.round(openRatio * totalCells);
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
+  }
+  for (let i = 0; i < n; i++) cells[i].remove();
+  openedCells = n;
 }
-
-function handleKey(ch) {
-  if (trigSt === 0) {
-    if (ch === ' ') startRun();
+function openOne() {
+  if (totalCells - openedCells <= 0) {
+    if (!openDone) { openDone = true; afterOpenLeft = IMG_NEXT_AFTER; }
     return;
   }
-  flashPressed(ch);
+  const cells = Array.prototype.slice.call(gridEl.children);
+  const i = (Math.random() * cells.length) | 0;
+  cells[i].parentNode.removeChild(cells[i]);
+  openedCells++;
+  openRatio = openedCells / totalCells;
+}
+function nextAfterKey() {
+  if (!openDone) return;
+  if (--afterOpenLeft <= 0) nextImage();
+}
+function growDensity() {
+  errCycle++;
+  density = Math.min(IMG_MAX, density + ERR_STEP[(errCycle - 1) % ERR_STEP.length]);
+  cover();
+}
 
-  const isReview = sources.length > 0 && sources[0] === 'review';
-
-  if (ch === charRight) {
-    statOf(charRight).ok++;
-    if (isReview) reviewTick(true);
-    rightAns++;
-    strLeft += charRight;
-    txtRight = txtRight.slice(1);
-    sources.shift();
-    revealOne();
-    saveStats();
-    renderLine();
-    document.getElementById('barSt').style.width = (rightAns * 98 / SESSION_LEN).toFixed(1) + '%';
-    if (txtRight === '') finishLesson();
+/* ================= Результат ================= */
+function speed()    { return timeDur > 0 ? (rightAns * 60 / timeDur).toFixed(0) : '0'; }
+function mistakes() { return rightAns > 0 ? (wrongAns * 100 / rightAns).toFixed(1) : (wrongAns * 100).toFixed(1); }
+function resultText() {
+  return 'Результат:\n\nВерно введено: ' + rightAns +
+         '\nСкорость: ' + speed() + ' зн/мин\nОшибки: ' + mistakes() + '%';
+}
+function finish() {
+  timeDur += (Date.now() - t1) / 1000;
+  running = false; elStart.textContent = 'Старт';
+  if (confirm(resultText() + '\n\nУрок пройден! Повторить?')) {
+    newLesson();
+    running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
   } else {
-    statOf(charRight).err++;
-    if (isReview) reviewTick(false);
-    wrongAns++;
-    onError();
-    saveStats();
-    updateStatLine();
+    needNew = true;
+  }
+}
+function pauseStm() {
+  timeDur += (Date.now() - t1) / 1000;
+  running = false; elStart.textContent = 'Старт';
+  if (confirm(resultText() + '\n\nПродолжить?')) {
+    running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
+  } else {
+    needNew = true; /* при отказе — новый адаптивный урок */
   }
 }
 
-function onKeyDown(e) {
-  const tag = e.target && e.target.tagName;
-  if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === 'Escape') { e.preventDefault(); pauseNow(); return; }
-  if (e.key.length === 1) {
-    e.preventDefault();
-    handleKey(e.key.toLowerCase());
-  }
-}
-
-/* ===================== Инициализация ===================== */
-
-function init() {
-  buildKeyboard();
-  fillLevelSelect();
-  newPicture();
-  buildSession();
-
-  document.getElementById('startS').addEventListener('click', function (e) {
-    e.preventDefault(); startStop();
-  });
-  document.getElementById('levelSel').addEventListener('change', function () {
-    setLevel(parseInt(this.value, 10) - 1);
-  });
-  document.getElementById('resetStats').addEventListener('click', function (e) {
-    e.preventDefault();
-    if (confirm('Обнулить всю статистику символов?')) {
-      stats = {}; saveStats(); updateStatLine();
-      notice('Статистика обнулена — все символы снова равнозначны');
+/* ================= Авто-снижение уровня ================= */
+function checkDemote() {
+  for (const a of ['en', 'ru']) {
+    if (revCount[a] >= REVIEW_CHECK) {
+      const acc = 1 - revErr[a] / revCount[a];
+      if (acc < DEMOTE_ACC) {
+        const lk = levelKeyOf(a);
+        if (level[lk] > 0) {
+          level[lk]--; saveLevel(); refreshLevelSelect();
+          notify('Точность повторов (' + (a === 'en' ? 'латиница' : 'русские буквы') +
+                 ') ниже 60% — уровень ' + (a === 'en' ? 'латиницы' : 'русский') +
+                 ' понижен до ' + level[lk] + ', остаток урока перестроен');
+          rebuildTail();
+        } else {
+          notify('Уровень ' + (a === 'en' ? 'латиницы' : 'русский') +
+                 ' уже минимальный (0) — слабые символы будут повторяться чаще');
+        }
+      }
+      revCount[a] = 0; revErr[a] = 0;
     }
-  });
-  document.addEventListener('keydown', onKeyDown);
-  window.addEventListener('resize', drawPic);
+  }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+/* ================= Ввод ================= */
+function handleChar(raw) {
+  const ch = raw.toLowerCase();
+  if (!running) {
+    if (ch === ' ') {
+      if (needNew) { needNew = false; newLesson(); }
+      running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
+    }
+    return;
+  }
+  const expected = txt.charAt(pos);
+  if (!expected) return;
+  if (ch === expected) {
+    rightAns++; leftStr += expected; pos++;
+    bumpStat(expected, true);
+    const a = alphaOf(expected);
+    if (a && revSets[a].has(expected)) revCount[a]++;
+    openOne(); nextAfterKey();
+    checkDemote();
+    if (pos >= txt.length) { finish(); return; }
+    renderLine(); setRequired(txt.charAt(pos)); updateIndicator();
+  } else {
+    wrongAns++; errSince++;
+    bumpStat(expected, false);
+    const a = alphaOf(expected);
+    if (a && revSets[a].has(expected)) revErr[a]++;
+    if (errSince >= ERR_EVERY) { errSince = 0; growDensity(); }
+    renderLine();
+  }
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === 'Escape') { if (running) pauseStm(); return; }
+  if (e.repeat) return;
+  if (e.key === 'Tab') { e.preventDefault(); return; }
+  flashPressed(e.code);
+  if (e.key && e.key.length === 1) {
+    e.preventDefault();
+    handleChar(e.key);
+  }
+});
+
+/* ================= Меню ================= */
+elStart.addEventListener('click', function(e) {
+  e.preventDefault();
+  if (running) { pauseStm(); return; }
+  if (needNew) { needNew = false; newLesson(); }
+  running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
+});
+elReset.addEventListener('click', function(e) {
+  e.preventDefault();
+  if (confirm('Обнулить статистику успехов и ошибок по всем символам?')) {
+    stats = { en: {}, ru: {} };
+    saveStats();
+    newLesson();
+  }
+});
+elMode.addEventListener('change', function() {
+  mode = elMode.value;
+  localStorage.setItem(LS_MODE, JSON.stringify(mode));
+  refreshLevelSelect();
+  newLesson();
+});
+elLvl.addEventListener('change', function() {
+  const v = elLvl.value;
+  if (mode === 'mix') { level.lat = +v.charAt(0); level.ru = +v.charAt(1); }
+  else { level[levelKeyOf(mode === 'lat' ? 'en' : 'ru')] = +v; }
+  saveLevel();
+  newLesson();
+});
+window.addEventListener('resize', cover);
+
+function refreshLevelSelect() {
+  elLvl.innerHTML = '';
+  if (mode === 'mix') {
+    for (let a = 0; a <= 9; a++) for (let b = 0; b <= 9; b++) {
+      const o = document.createElement('option');
+      o.value = String(a) + String(b);
+      o.textContent = String(a) + String(b) + ' — лат ' + LEVELS.en[a].slice(0, 4).join(' ') +
+                      ' + рус ' + LEVELS.ru[b].slice(0, 4).join(' ');
+      if (level.lat === a && level.ru === b) o.selected = true;
+      elLvl.appendChild(o);
+    }
+  } else {
+    const a = mode === 'lat' ? 'en' : 'ru';
+    for (let i = 0; i <= 9; i++) {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = String(i) + ' — ' + LEVELS[a][i].join(' ');
+      if (level[levelKeyOf(a)] === i) o.selected = true;
+      elLvl.appendChild(o);
+    }
+  }
+}
+
+/* ================= Старт ================= */
+buildKb();
+elMode.value = mode;
+refreshLevelSelect();
+newLesson();

@@ -1,139 +1,140 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
 body {
-  margin: 0;
-  background: linear-gradient(#37466c, #232b52) fixed;
-  font: normal 84% arial, tahoma, verdana;
+  background: #37466c;
+  font: 84% arial, tahoma, verdana;
   color: #2b2b2b;
-}
-
-h1 {
-  font: normal 1.5em arial, tahoma, verdana;
-  color: #fff;
-  margin: 36px 20px 10px;
-}
-
-a { color: #dfe8ff; text-decoration: none; }
-a:hover { text-decoration: underline; }
-
-.redV {
-  min-height: 100%;
-  position: relative;
-}
-
-/* ---------- Меню ---------- */
-#menu { width: 100%; background: rgba(0, 0, 0, .25); }
-
-ul.MenuBarHorizontal {
-  margin: 0;
-  padding: 0 0 0 40px;
-  list-style-type: none;
-}
-ul.MenuBarHorizontal li {
-  float: left;
-  margin: 0; padding: 0;
-}
-ul.MenuBarHorizontal a {
-  display: block;
-  padding: .8em .75em;
-  color: #fff;
-  cursor: pointer;
-}
-ul.MenuBarHorizontal a:hover,
-ul.MenuBarHorizontal a:focus { background-color: #33c; }
-
-.lvlLi { padding: 0 .6em; }
-.lvlLabel { display: inline-block; padding: .8em .4em .8em 0; color: #fff; }
-#levelSel {
-  margin: .45em 0;
-  padding: 3px 6px;
-  border: 1px solid #99a;
-  border-radius: 5px;
-  background: #fff;
-  font: 13px tahoma, arial;
-  cursor: pointer;
-}
-
-/* ---------- Бегущая строка ---------- */
-#red {
-  font-size: 3.2em;
-  font-family: "Courier New", Courier, monospace;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  height: 1.2em;
-  margin: 1.4em .2em .2em;
+}
+
+/* ===== Меню ===== */
+#menu {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #2c3a5e;
+  padding: 2px 12px;
+}
+#menu ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
   padding: 0;
-  background-color: #fff;
-  border: 6px solid #0054e3;
-  border-radius: 15px;
+}
+#menu a {
+  color: #fff;
+  text-decoration: none;
+  padding: 6px 14px;
+  display: block;
+  border-radius: 4px;
+}
+#menu a:hover { background: #33c; }
+#menu label { color: #fff; }
+#menu select { font-size: 1em; padding: 2px 4px; }
+#langInd {
+  margin-left: auto;
+  color: #ffe680;
+  font: bold 1.15em arial;
+  background: rgba(0,0,0,.4);
+  padding: 2px 12px;
+  border-radius: 4px;
+}
+
+#lessonTitle { color: #fff; font-size: 1.2em; margin: 6px 20px 2px; }
+#notify { margin: 0 20px 4px; min-height: 1.3em; color: #666; }
+#notify.warn { color: #ffdf40; font-weight: bold; }
+
+/* ===== Строка ввода ===== */
+#red {
+  font-size: 2.6em;
+  font-family: "Courier New", Courier, monospace;
+  height: 1.3em;
+  margin: 4px 20px;
+  background: #fff;
+  border: 5px solid #0054e3;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  white-space: nowrap;
 }
 #leftRed {
   color: #c7c7c7;
-  background-color: #e3e6e9;
+  background: #e3e6e9;
   padding: 0 0 0 10px;
-  float: left;
-  width: 50%;
+  width: 45%;
   text-align: right;
-  white-space: pre;
-}
-#redRight { white-space: pre; }
-
-#barSt {
-  background-color: #f69;
-  border: 0;
-  height: 3px;
-  width: 0%;
-  margin: 0 .35em;
-}
-
-/* ---------- Статус и уведомления ---------- */
-#notice {
-  margin: 10px 20px 0;
-  color: #ffe97a;
-  font-size: 1.1em;
-  min-height: 1.3em;
-}
-#statLine {
-  margin: 4px 20px 0;
-  color: #dfe8ff;
-  min-height: 1.2em;
-}
-
-/* ---------- Бонусная картинка ---------- */
-#picWrap {
-  margin: 10px 20px;
-  height: 190px;
-  border: 4px solid #0054e3;
-  border-radius: 15px;
   overflow: hidden;
-  background: #000;
 }
-#picCanvas { display: block; width: 100%; height: 190px; }
+#redRight { padding: 0 0 0 6px; overflow: hidden; }
+#barSt { background: #f69; height: 3px; width: 0; }
 
-/* ---------- Клавиатура ---------- */
-#keyboard {
-  max-width: 960px;
-  margin: 14px auto 30px;
-  padding: 10px 8px;
-  background: #b8b2a2;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
+/* ===== Низ: клавиатура слева, картинка справа ===== */
+#bottom {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 6px 10px 8px;
+  gap: 12px;
 }
-.kb-row { display: flex; justify-content: center; margin: 3px 0; }
-.kb-key {
-  width: 44px;
-  height: 42px;
-  margin: 2px;
-  background: #ded7c6;              /* желтовато-серый пластик */
-  border: 1px solid #a89f8a;
-  border-radius: 5px;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18);
-  text-align: center;
-  line-height: 40px;
-  font: bold 15px tahoma, arial;
+#kbWrap {
+  width: 44%;
+  max-width: 560px;
+  display: flex;
+  align-items: flex-end;
+}
+#kb { width: 100%; display: flex; flex-direction: column; gap: 3px; }
+.krow { display: flex; gap: 3px; flex: 1; }
+.key {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  background: #d9d3c0;              /* желтовато-серый пластик */
+  border: 3px solid #4a4a4a;        /* жирная окантовка */
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: bold .9em arial;
   color: #333;
   user-select: none;
 }
-.kb-key.wide { width: 340px; }
-.kb-key.pressed { color: #0044cc; }   /* нажатая — синим текстом */
-.kb-key.needed {                      /* требуемая — зелёный фон */
-  background: #2e9e3f;
-  color: #fff;
+.key .ru { font-size: .72em; color: #666; margin-left: 3px; }
+.key.home span { text-decoration: underline; }   /* f и j (и их русские а/о) */
+.key.req { background: #4caf50; color: #fff; }   /* требуемая — зелёный фон */
+.key.req .ru { color: #eaffea; }
+.key.pressed span { color: #1565c0; }            /* нажатая — синий текст */
+.key[data-code="Space"] { flex: 6.5; }
+.key[data-code="Backspace"] { flex: 2.1; }
+.key[data-code="Tab"] { flex: 1.6; }
+.key[data-code="CapsLock"] { flex: 2; }
+.key[data-code="Enter"] { flex: 2.3; }
+.key[data-code="ShiftLeft"], .key[data-code="ShiftRight"] { flex: 2.5; }
+.key[data-code="Escape"] { flex: 1.4; }
+.key[data-code="ControlLeft"], .key[data-code="ControlRight"],
+.key[data-code="AltLeft"], .key[data-code="AltRight"],
+.key[data-code="MetaLeft"], .key[data-code="MetaRight"],
+.key[data-code="ContextMenu"] { flex: 1.4; }
+
+/* ===== Бонусная картинка ===== */
+#imgBox {
+  flex: 1;
+  position: relative;
+  border: 3px solid #0054e3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #111;
+}
+#imgBox img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cell {
+  position: absolute;
+  background: #000;
+  box-shadow: inset 0 0 0 1px #262626;
 }
