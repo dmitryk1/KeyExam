@@ -1,140 +1,144 @@
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; }
 body {
+  margin: 0;
   background: #37466c;
-  font: 84% arial, tahoma, verdana;
   color: #2b2b2b;
+  font: 84% arial, tahoma, verdana, sans-serif;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-/* ===== Меню ===== */
 #menu {
+  background: #20293f;
+  padding: 6px 10px;
   display: flex;
+  gap: 12px;
   align-items: center;
-  gap: 16px;
-  background: #2c3a5e;
-  padding: 2px 12px;
-}
-#menu ul {
-  display: flex;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-#menu a {
   color: #fff;
-  text-decoration: none;
-  padding: 6px 14px;
-  display: block;
-  border-radius: 4px;
+  flex: 0 0 auto;
 }
-#menu a:hover { background: #33c; }
-#menu label { color: #fff; }
-#menu select { font-size: 1em; padding: 2px 4px; }
+#menu select, #menu button { font-size: 1em; padding: 2px 8px; cursor: pointer; }
+#menu label.lvlLbl { display: flex; align-items: center; gap: 4px; }
+
 #langInd {
-  margin-left: auto;
-  color: #ffe680;
-  font: bold 1.15em arial;
+  position: fixed;
+  top: 44px;
+  right: 14px;
+  z-index: 50;
+  color: #fff;
+  font-weight: bold;
+  font-size: 1.15em;
   background: rgba(0,0,0,.4);
-  padding: 2px 12px;
-  border-radius: 4px;
+  padding: 3px 12px;
+  border-radius: 8px;
+  letter-spacing: 1px;
 }
 
-#lessonTitle { color: #fff; font-size: 1.2em; margin: 6px 20px 2px; }
-#notify { margin: 0 20px 4px; min-height: 1.3em; color: #666; }
-#notify.warn { color: #ffdf40; font-weight: bold; }
-
-/* ===== Строка ввода ===== */
 #red {
-  font-size: 2.6em;
+  flex: 0 0 auto;
+  font-size: 3.2em;
   font-family: "Courier New", Courier, monospace;
-  height: 1.3em;
-  margin: 4px 20px;
-  background: #fff;
-  border: 5px solid #0054e3;
-  border-radius: 12px;
   overflow: hidden;
-  display: flex;
-  white-space: nowrap;
+  height: 1.15em;
+  margin: .5em .3em .2em;
+  background-color: #fff;
+  border: 6px solid #0054e3;
+  border-radius: 15px;
 }
 #leftRed {
   color: #c7c7c7;
-  background: #e3e6e9;
+  background-color: #e3e6e9;
   padding: 0 0 0 10px;
-  width: 45%;
+  float: left;
+  width: 50%;
   text-align: right;
-  overflow: hidden;
 }
-#redRight { padding: 0 0 0 6px; overflow: hidden; }
-#barSt { background: #f69; height: 3px; width: 0; }
+#redRight { float: left; }
 
-/* ===== Низ: клавиатура слева, картинка справа ===== */
-#bottom {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-  padding: 6px 10px 8px;
-  gap: 12px;
+#statsLine { color: #fff; margin: 0 1em .4em; flex: 0 0 auto; }
+#notice {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffe98a;
+  color: #333;
+  padding: 4px 14px;
+  border-radius: 8px;
+  font-weight: bold;
+  opacity: 0;
+  transition: opacity .4s;
+  pointer-events: none;
+  z-index: 60;
 }
-#kbWrap {
-  width: 44%;
-  max-width: 560px;
+#notice.show { opacity: 1; }
+
+.bottom { flex: 1; display: flex; min-height: 0; padding: 0 4px 4px; }
+
+/* --- клавиатура --- */
+#kb {
+  flex: 0 0 540px;
+  max-width: 540px;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  gap: 3px;
 }
-#kb { width: 100%; display: flex; flex-direction: column; gap: 3px; }
-.krow { display: flex; gap: 3px; flex: 1; }
-.key {
+.kbRow { flex: 1; display: flex; gap: 3px; }
+.kbKey {
   flex: 1;
   min-width: 0;
-  min-height: 30px;
-  background: #d9d3c0;              /* желтовато-серый пластик */
-  border: 3px solid #4a4a4a;        /* жирная окантовка */
+  background: #d8d2b6;
+  border: 3px solid #4a4a4a;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  font-size: .95em;
+  line-height: 1;
+  color: #222;
+  user-select: none;
+  overflow: hidden;
+}
+.kbKey.wide { flex: 2.2; }
+.kbKey .kRu { font-size: .72em; color: #556; }
+.kbKey.need { background: #37b34a; }
+.kbKey.need .kRu { color: #0d3d17; }
+.kbKey.pressed { color: #1428d8; }
+.kbKey.pressed .kRu { color: #1428d8; }
+.kbKey.bump .kEn, .kbKey.bump .kRu { text-decoration: underline; }
+
+/* --- картинка --- */
+#imgWrap {
+  flex: 1;
+  position: relative;
+  background: #000;
+  border: 3px solid #4a4a4a;
   border-radius: 6px;
+  overflow: hidden;
+  margin-left: 10px;
+}
+#imgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* --- пауза --- */
+#pauseBox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  font: bold .9em arial;
-  color: #333;
-  user-select: none;
+  z-index: 100;
 }
-.key .ru { font-size: .72em; color: #666; margin-left: 3px; }
-.key.home span { text-decoration: underline; }   /* f и j (и их русские а/о) */
-.key.req { background: #4caf50; color: #fff; }   /* требуемая — зелёный фон */
-.key.req .ru { color: #eaffea; }
-.key.pressed span { color: #1565c0; }            /* нажатая — синий текст */
-.key[data-code="Space"] { flex: 6.5; }
-.key[data-code="Backspace"] { flex: 2.1; }
-.key[data-code="Tab"] { flex: 1.6; }
-.key[data-code="CapsLock"] { flex: 2; }
-.key[data-code="Enter"] { flex: 2.3; }
-.key[data-code="ShiftLeft"], .key[data-code="ShiftRight"] { flex: 2.5; }
-.key[data-code="Escape"] { flex: 1.4; }
-.key[data-code="ControlLeft"], .key[data-code="ControlRight"],
-.key[data-code="AltLeft"], .key[data-code="AltRight"],
-.key[data-code="MetaLeft"], .key[data-code="MetaRight"],
-.key[data-code="ContextMenu"] { flex: 1.4; }
-
-/* ===== Бонусная картинка ===== */
-#imgBox {
-  flex: 1;
-  position: relative;
-  border: 3px solid #0054e3;
-  border-radius: 8px;
-  overflow: hidden;
-  background: #111;
+.pCard {
+  background: #fff;
+  border-radius: 12px;
+  padding: 24px 36px;
+  text-align: center;
+  box-shadow: 0 6px 30px rgba(0,0,0,.5);
 }
-#imgBox img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cell {
-  position: absolute;
-  background: #000;
-  box-shadow: inset 0 0 0 1px #262626;
-}
+.pCard h2 { margin-top: 0; }
+.pCard button { margin: 6px; padding: 6px 16px; cursor: pointer; }

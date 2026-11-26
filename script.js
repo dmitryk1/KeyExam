@@ -1,521 +1,465 @@
 'use strict';
+/* =====================================================================
+   KeyExam — адаптивный тренажёр слепой печати (локальная версия)
+   Ввод сверяется по ФИЗИЧЕСКОЙ клавише (event.code), поэтому раскладка
+   ОС не важна: запрошена "f" — подойдёт и "f", и "а" с той же клавиши.
+   ===================================================================== */
 
-/* ===== Настройки (можно менять) ===== */
-const SESSION_LEN   = 400;   // длина урока, символов
-const REVIEW_PROB   = 0.30;  // доля повторов ранее пройденных символов
-const REVIEW_CHECK  = 20;    // каждые сколько повторов проверяем точность
-const DEMOTE_ACC    = 0.60;  // порог точности повторов для авто-снижения уровня
-const IMG_MIN       = 50;    // старт. плотность сетки, квадратов (минимум)
-const IMG_START_MAX = 80;    // старт. плотность (максимум)
-const IMG_MAX       = 150;   // потолок плотности
-const ERR_EVERY     = 3;     // рост плотности каждые N ошибок
-const ERR_STEP      = [10, 15, 18]; // рост по циклу
-const IMG_NEXT_AFTER = 5;    // нажатий после полного открытия до новой картинки
-const IMG_DIR = 'images';    // папка: images/001.jpg ... images/999.jpg
-const LS_STATS = 'keyexam_stats_v3';
-const LS_LEVEL = 'keyexam_level_v3';
-const LS_MODE  = 'keyexam_mode_v3';
+/* ---------------- Настройки ---------------- */
+const STORAGE_KEY  = 'keyexam_progress_v2';
+const SETTINGS_KEY = 'keyexam_settings_v2';
+const IMG_DIR      = 'images';
+const IMG_COUNT    = 999;
+const OPEN_AFTER   = 5;            // нажатий после полного открытия до смены картинки
+const ERR_INTERVAL = 3;            // каждые N ошибок сетка уплотняется
+const ERR_STEP     = [10, 15, 18];
+const GRID_MIN     = 50, GRID_MAX = 150;
+const DEMOTE_CHECK = 20;           // каждые N повторов старых символов — проверка
+const DEMOTE_ACC   = 0.6;          // порог точности для снижения уровня
+const BUF_MIN      = 60;           // минимальная длина очереди символов
+const BURST_MAX    = 3;            // длина серии одинаковых символов
+const SPACE_RATE   = 0.18;         // вероятность пробела после серии
+const WEIGHT_FLOOR = 0.15;         // минимальный вес символа
 
-/* ===== Уровни ===== */
+/* Порядок уровней: сначала fj (ао), затем dk (вл), sl (ыд), a; (фж)... */
 const LEVELS = {
-  en: [
-    ['f','j'],
-    ['d','k'],
-    ['g','h'],
-    ['t','y'],
-    ['e','i'],
-    ['r','u'],
-    ['s','l','a','o'],
-    ['w','v','n','m','q','p'],
-    ['c','x','z','b',',','.'],
-    ['1','2','3','4','5','6','7','8','9','0','-','=','[',']',';','\'','/','\\']
-  ],
-  ru: [
-    ['ф','в','а','о'],
-    ['л','д'],
-    ['ы','е'],
-    ['п','р'],
-    ['у','и'],
-    ['т','н'],
-    ['й','к','ц','м'],
-    ['я','ч','с','г','ш','щ'],
-    ['з','х','ь','э','ю','ж','ъ','ё'],
-    ['1','2','3','4','5','6','7','8','9','0','-','=','.','/']
-  ]
+  en: [['f','j'],['d','k'],['s','l'],['a',';'],['g','h'],['e','i'],['r','u'],['t','y'],['w','o'],['q','p']],
+  ru: [['а','о'],['в','л'],['ы','д'],['ф','ж'],['п','р'],['у','ш'],['к','г'],['е','н'],['ц','щ'],['й','з']]
 };
 
-/* ===== Клавиатура: [код клавиши, подпись "лат/рус"] ===== */
-const KEY_ROWS = [
-  [['Escape','Esc'],['F1','F1'],['F2','F2'],['F3','F3'],['F4','F4'],['F5','F5'],
-   ['F6','F6'],['F7','F7'],['F8','F8'],['F9','F9'],['F10','F10'],['F11','F11'],['F12','F12']],
-  [['Backquote','`/ё'],['Digit1','1'],['Digit2','2'],['Digit3','3'],['Digit4','4'],
-   ['Digit5','5'],['Digit6','6'],['Digit7','7'],['Digit8','8'],['Digit9','9'],['Digit0','0'],
-   ['Minus','-'],['Equal','='],['Backspace','Backspace']],
-  [['Tab','Tab'],['KeyQ','q/й'],['KeyW','w/ц'],['KeyE','e/у'],['KeyR','r/к'],
-   ['KeyT','t/е'],['KeyY','y/н'],['KeyU','u/г'],['KeyI','i/ш'],['KeyO','o/щ'],
-   ['KeyP','p/з'],['BracketLeft','[/х'],['BracketRight',']/ъ'],['Backslash','\\/']],
-  [['CapsLock','Caps'],['KeyA','a/ф'],['KeyS','s/ы'],['KeyD','d/в'],['KeyF','f/а'],
-   ['KeyG','g/п'],['KeyH','h/р'],['KeyJ','j/о'],['KeyK','k/л'],['KeyL','l/д'],
-   ['Semicolon',';/ж'],['Quote','\'/э'],['Enter','Enter']],
-  [['ShiftLeft','Shift'],['KeyZ','z/я'],['KeyX','x/ч'],['KeyC','c/с'],['KeyV','v/м'],
-   ['KeyB','b/и'],['KeyN','n/т'],['KeyM','m/ь'],['Comma',',/б'],['Period','./ю'],
-   ['Slash','/.'],['ShiftRight','Shift']],
-  [['ControlLeft','Ctrl'],['MetaLeft','Win'],['AltLeft','Alt'],['Space',' '],
-   ['AltRight','Alt'],['MetaRight','Win'],['ContextMenu','Меню'],['ControlRight','Ctrl']]
-];
+/* Физическая клавиша -> символ в обеих раскладках */
+const CODE2CHAR = {
+  Backquote:{en:'`',ru:'ё'}, Digit1:{en:'1',ru:'1'}, Digit2:{en:'2',ru:'2'},
+  Digit3:{en:'3',ru:'3'}, Digit4:{en:'4',ru:'4'}, Digit5:{en:'5',ru:'5'},
+  Digit6:{en:'6',ru:'6'}, Digit7:{en:'7',ru:'7'}, Digit8:{en:'8',ru:'8'},
+  Digit9:{en:'9',ru:'9'}, Digit0:{en:'0',ru:'0'}, Minus:{en:'-',ru:'-'},
+  Equal:{en:'=',ru:'='}, KeyQ:{en:'q',ru:'й'}, KeyW:{en:'w',ru:'ц'},
+  KeyE:{en:'e',ru:'у'}, KeyR:{en:'r',ru:'к'}, KeyT:{en:'t',ru:'е'},
+  KeyY:{en:'y',ru:'н'}, KeyU:{en:'u',ru:'г'}, KeyI:{en:'i',ru:'ш'},
+  KeyO:{en:'o',ru:'щ'}, KeyP:{en:'p',ru:'з'}, BracketLeft:{en:'[',ru:'х'},
+  BracketRight:{en:']',ru:'ъ'}, Backslash:{en:'\\',ru:'\\'}, KeyA:{en:'a',ru:'ф'},
+  KeyS:{en:'s',ru:'ы'}, KeyD:{en:'d',ru:'в'}, KeyF:{en:'f',ru:'а'},
+  KeyG:{en:'g',ru:'п'}, KeyH:{en:'h',ru:'р'}, KeyJ:{en:'j',ru:'о'},
+  KeyK:{en:'k',ru:'л'}, KeyL:{en:'l',ru:'д'}, Semicolon:{en:';',ru:'ж'},
+  Quote:{en:"'",ru:'э'}, KeyZ:{en:'z',ru:'я'}, KeyX:{en:'x',ru:'ч'},
+  KeyC:{en:'c',ru:'с'}, KeyV:{en:'v',ru:'м'}, KeyB:{en:'b',ru:'и'},
+  KeyN:{en:'n',ru:'т'}, KeyM:{en:'m',ru:'ь'}, Comma:{en:',',ru:'б'},
+  Period:{en:'.',ru:'ю'}, Slash:{en:'/',ru:'.'}
+};
 
-const charToCode = {};
-(function buildMap(){
-  const multi = ['Minus','Equal','BracketLeft','BracketRight','Backslash',
-                 'Semicolon','Quote','Comma','Period','Slash'];
-  for (const row of KEY_ROWS) for (const [code, label] of row) {
-    if (code.indexOf('Key') === 0) {
-      const p = label.split('/');
-      charToCode[p[0].toLowerCase()] = code;
-      if (p[1]) charToCode[p[1].toLowerCase()] = code;
-    } else if (/^Digit\d$/.test(code)) {
-      charToCode[label] = code;
-    } else if (multi.indexOf(code) >= 0) {
-      const p = label.split('/');
-      if (p[0]) charToCode[p[0]] = code;
-      if (p[1]) charToCode[p[1]] = code;
-    } else if (code === 'Space') {
-      charToCode[' '] = 'Space';
-    }
-  }
-})();
+const CHAR2CODE = {en:{' ':'Space'}, ru:{' ':'Space'}};
+for (const code in CODE2CHAR) {
+  CHAR2CODE.en[CODE2CHAR[code].en] = code;
+  CHAR2CODE.ru[CODE2CHAR[code].ru] = code;
+}
 
-/* ================= DOM ================= */
-const elLeft   = document.getElementById('leftRed');
-const elRight  = document.getElementById('redRight');
-const elBar    = document.getElementById('barSt');
-const elInd    = document.getElementById('langInd');
-const elNotify = document.getElementById('notify');
-const elTitle  = document.getElementById('lessonTitle');
-const elStart  = document.getElementById('startS');
-const elMode   = document.getElementById('modeSel');
-const elLvl    = document.getElementById('lvlSel');
-const elReset  = document.getElementById('resetS');
-const imgBox   = document.getElementById('imgBox');
-const bigImg   = document.getElementById('bigImg');
-const gridEl   = document.getElementById('grid');
+/* Уровень каждого символа */
+const CHAR_LEVEL = {en:{}, ru:{}};
+for (const al of ['en','ru'])
+  LEVELS[al].forEach((pair, i) => pair.forEach(ch => CHAR_LEVEL[al][ch] = i));
 
-/* ================= Состояние ================= */
-function loadJSON(key, def) {
+/* ---------------- Состояние ---------------- */
+let stats  = {en:{}, ru:{}};          // char -> {ok, err}
+let mode   = 'en';                    // en | ru | mix
+let lvl    = {en:0, ru:0};
+let queue  = [];                      // [{ch, al}]
+let typed  = '';                      // уже введённое (левая часть строки)
+let running = false, paused = false;
+let rightAns = 0, wrongAns = 0;
+let timeDuration = 0, time1 = 0;
+let review = {en:{n:0,ok:0,err:0}, ru:{n:0,ok:0,err:0}};
+
+/* Состояние бонусной картинки */
+let bonus = {
+  n: 0, k: 0, perm: [], full: false, afterFull: 0,
+  errStreak: 0, growStep: 0, img: null
+};
+
+/* ---------------- Хранилище ---------------- */
+function loadStorage() {
   try {
-    const v = JSON.parse(localStorage.getItem(key));
-    return (v === null || v === undefined) ? def : v;
-  } catch (e) { return def; }
+    const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (s && s.stats) stats = s.stats;
+    const c = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (c) { if (c.mode) mode = c.mode; if (c.lvl) lvl = c.lvl; }
+  } catch (e) { /* начинаем с нуля */ }
 }
-let stats = loadJSON(LS_STATS, null);
-if (!stats || !stats.en || !stats.ru) stats = { en: {}, ru: {} };
-let level = loadJSON(LS_LEVEL, null);
-if (!level || typeof level.lat !== 'number' || typeof level.ru !== 'number') level = { lat: 0, ru: 0 };
-let mode = loadJSON(LS_MODE, 'lat');
-if (['lat','ru','mix'].indexOf(mode) < 0) mode = 'lat';
+function saveStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({stats, lvl}));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({mode, lvl}));
+  } catch (e) { /* приватный режим — работаем без сохранения */ }
+}
 
-let txt = '', pos = 0, leftStr = '', rightAns = 0, wrongAns = 0;
-let timeDur = 0, t1 = 0, running = false, needNew = false;
-let curSets = { en: new Set(), ru: new Set() };
-let revSets = { en: new Set(), ru: new Set() };
-let revCount = { en: 0, ru: 0 }, revErr = { en: 0, ru: 0 };
-let imgIdx = 0, density = 60, openRatio = 0, totalCells = 0, openedCells = 0;
-let openDone = false, afterOpenLeft = 0, errSince = 0, errCycle = 0;
-let notifyTimer = null;
+/* ---------------- Генерация очереди ---------------- */
+function poolFor(al) {
+  const pool = [];
+  for (let i = 0; i <= lvl[al]; i++) pool.push(...LEVELS[al][i]);
+  return pool;
+}
+function weight(ch, al) {
+  const s = stats[al][ch] || {ok:0, err:0};
+  let w = (1 + (s.err||0) * 2) / (1 + (s.ok||0) * 0.35);
+  if (w < WEIGHT_FLOOR) w = WEIGHT_FLOOR;
+  if (CHAR_LEVEL[al][ch] === lvl[al]) w *= ((s.ok+s.err) === 0 ? 2.2 : 1.5); // новое — чаще
+  return w;
+}
+function pickChar(al) {
+  const pool = poolFor(al);
+  const ws = pool.map(ch => weight(ch, al));
+  let r = Math.random() * ws.reduce((a,b) => a+b, 0);
+  for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) return pool[i]; }
+  return pool[pool.length-1];
+}
+function appendChunk() {
+  const alphas = mode === 'en' ? ['en'] : mode === 'ru' ? ['ru'] : ['en','ru'];
+  while (queue.length < BUF_MIN) {
+    const al = alphas[Math.floor(Math.random()*alphas.length)];
+    const ch = pickChar(al);
+    const run = 1 + Math.floor(Math.random()*BURST_MAX);   // серии как в Stamina
+    for (let i = 0; i < run; i++) queue.push({ch, al});
+    if (Math.random() < SPACE_RATE) queue.push({ch:' ', al});
+  }
+}
+function rebuildQueue() {
+  const keep = new Set([...poolFor('en').map(c=>'en|'+c), ...poolFor('ru').map(c=>'ru|'+c)]);
+  queue = queue.filter(it => keep.has(it.al + '|' + it.ch));
+  appendChunk();
+  render();
+}
 
-function saveStats() { localStorage.setItem(LS_STATS, JSON.stringify(stats)); }
-function saveLevel() { localStorage.setItem(LS_LEVEL, JSON.stringify(level)); }
+/* ---------------- Ввод ---------------- */
+function expectedCode(item) { return CHAR2CODE[item.al][item.ch]; }
 
-function esc(s)    { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-function nbsp(s)   { return esc(s).replace(/ /g,'&nbsp;'); }
-function alphaOf(ch) {
-  if (/^[a-z]$/.test(ch)) return 'en';
-  if (/^[а-яё]$/.test(ch)) return 'ru';
-  return null;
-}
-function levelKeyOf(a) { return a === 'en' ? 'lat' : 'ru'; }
+function handleKey(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const code = e.code;
+  if (code === 'Escape') { e.preventDefault(); togglePause(); return; }
+  if (code === 'Space') e.preventDefault();
+  if (!CODE2CHAR[code]) return;
+  markPressed(code);
+  if (paused) return;
+  if (!running) startSession();
 
-/* ================= Адаптивные веса ================= */
-function weight(ch, a) {
-  const st = stats[a][ch];
-  if (!st) return 1;
-  return Math.max(0.15, (1 + st.e * 2) / (1 + st.s * 0.35));
+  const item = queue[0];
+  if (item && code === expectedCode(item)) onCorrect(item);
+  else onWrong(item);
+
+  /* картинка полностью открыта — отсчёт нажатий до смены */
+  if (bonus.full) {
+    bonus.afterFull--;
+    if (bonus.afterFull <= 0) nextImage();
+  }
 }
-function bumpStat(ch, ok) {
-  const a = alphaOf(ch);
-  if (!a) return;
-  const st = stats[a][ch] || (stats[a][ch] = { s: 0, e: 0 });
-  if (ok) st.s++; else st.e++;
-  saveStats();
+
+function onCorrect(item) {
+  rightAns++;
+  typed += item.ch;
+  if (item.ch !== ' ') {
+    const s = stats[item.al][item.ch] || (stats[item.al][item.ch] = {ok:0, err:0});
+    s.ok++;
+    reviewTick(item.al, item.ch, true);
+  }
+  queue.shift();
+  appendChunk();
+  revealSquare();
+  render();
+  saveStorage();
 }
-function pick(items) {
-  let sum = 0;
-  for (const it of items) sum += it.w;
-  let r = Math.random() * sum;
-  for (const it of items) { r -= it.w; if (r <= 0) return it; }
-  return items[items.length - 1];
+function onWrong(item) {
+  wrongAns++;
+  if (item && item.ch !== ' ') {
+    const s = stats[item.al][item.ch] || (stats[item.al][item.ch] = {ok:0, err:0});
+    s.err++;
+    reviewTick(item.al, item.ch, false);
+  }
+  growGrid();
+  render();
+  saveStorage();
 }
-function lessonItems() {
-  const arr = [];
-  const alphas = mode === 'lat' ? ['en'] : mode === 'ru' ? ['ru'] : ['en','ru'];
-  for (const a of alphas) {
-    const lk = levelKeyOf(a);
-    for (let i = 0; i < LEVELS[a].length && i <= level[lk]; i++) {
-      const cur = (i === level[lk]);
-      for (const ch of LEVELS[a][i]) {
-        arr.push({ ch: ch, alpha: a, review: !cur, w: weight(ch, a) * (cur ? 1 : REVIEW_PROB) });
-      }
+
+/* ---------------- Автоснижение уровня ---------------- */
+function reviewTick(al, ch, ok) {
+  if (CHAR_LEVEL[al][ch] >= lvl[al]) return;   // считаем только символы НИЖЕ текущего уровня
+  const r = review[al];
+  r.n++; ok ? r.ok++ : r.err++;
+  if (r.n >= DEMOTE_CHECK) {
+    const acc = r.ok / r.n;
+    r.n = r.ok = r.err = 0;
+    if (acc < DEMOTE_ACC && lvl[al] > 0) {
+      lvl[al]--;
+      saveStorage();
+      syncLvlSelects();
+      notify('Уровень ' + (al === 'en' ? 'EN' : 'RU') + ' снижен до ' + lvl[al] +
+             ' — слабые символы будут встречаться чаще');
+      rebuildQueue();
     }
   }
-  arr.push({ ch: ' ', alpha: null, review: false, w: 0.8 });
-  return arr;
 }
 
-/* ================= Урок ================= */
-function levelStr() {
-  return mode === 'mix' ? String(level.lat) + String(level.ru)
-                        : String(level[levelKeyOf(mode === 'lat' ? 'en' : 'ru')]);
-}
-function modeTitle() {
-  return mode === 'lat' ? 'латиница' : mode === 'ru' ? 'русский' : 'смешанный';
-}
-function newLesson() {
-  const items = lessonItems();
-  txt = ''; let sinceSpace = 0;
-  curSets = { en: new Set(), ru: new Set() };
-  revSets = { en: new Set(), ru: new Set() };
-  for (let i = 0; i < SESSION_LEN; i++) {
-    const it = pick(items);
-    if (it.ch === ' ') {
-      if (sinceSpace >= 1 && i < SESSION_LEN - 4) { txt += ' '; sinceSpace = 0; }
-      continue;
-    }
-    txt += it.ch; sinceSpace++;
-    if (it.review) revSets[it.alpha].add(it.ch); else curSets[it.alpha].add(it.ch);
+/* ---------------- Бонусная картинка ---------------- */
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  pos = 0; leftStr = ''; rightAns = 0; wrongAns = 0;
-  revCount = { en: 0, ru: 0 }; revErr = { en: 0, ru: 0 };
-  density = IMG_MIN + Math.round(Math.random() * (IMG_START_MAX - IMG_MIN));
-  errSince = 0; errCycle = 0; openRatio = 0; openDone = false; needNew = false;
-  renderLine(); setRequired(txt.charAt(0)); updateIndicator();
-  elTitle.textContent = 'Урок: ' + modeTitle() + ', уровень ' + levelStr();
-  nextImage();
-}
-function rebuildTail() {
-  const remaining = SESSION_LEN - pos;
-  if (remaining <= 0) { newLesson(); return; }
-  const items = lessonItems();
-  let t = '', sinceSpace = 0;
-  for (let i = 0; i < remaining; i++) {
-    const it = pick(items);
-    if (it.ch === ' ') { if (sinceSpace >= 1) { t += ' '; sinceSpace = 0; } continue; }
-    t += it.ch; sinceSpace++;
-  }
-  txt = txt.slice(0, pos) + t;
-  curSets = { en: new Set(), ru: new Set() };
-  revSets = { en: new Set(), ru: new Set() };
-  const tail = txt.slice(pos);
-  for (const ch of tail) {
-    const a = alphaOf(ch);
-    if (!a) continue;
-    if (LEVELS[a][level[levelKeyOf(a)]] && LEVELS[a][level[levelKeyOf(a)]].indexOf(ch) >= 0)
-      curSets[a].add(ch);
-    else revSets[a].add(ch);
-  }
-  setRequired(txt.charAt(pos)); updateIndicator();
-}
-
-/* ================= Отрисовка ================= */
-function renderLine() {
-  elLeft.innerHTML = nbsp(leftStr.slice(-14));
-  elRight.innerHTML = nbsp(txt.slice(pos, pos + 18));
-  elBar.style.width = (rightAns * 98 / SESSION_LEN) + '%';
-}
-function updateIndicator() {
-  const ch = txt.charAt(pos);
-  if (!ch) { elInd.textContent = ''; return; }
-  const a = alphaOf(ch);
-  if (mode === 'mix') {
-    elInd.textContent = a === 'en' ? 'MIX·EN' : a === 'ru' ? 'MIX·RU' : 'MIX';
-  } else {
-    elInd.textContent = a === 'en' ? 'EN' : a === 'ru' ? 'RU' : '';
-  }
-}
-function setRequired(ch) {
-  const prev = document.querySelector('.key.req');
-  if (prev) prev.classList.remove('req');
-  if (ch === undefined || ch === '') return;
-  const code = charToCode[ch.toLowerCase()];
-  if (code) {
-    const k = document.querySelector('.key[data-code="' + code + '"]');
-    if (k) k.classList.add('req');
-  }
-}
-let flashTimer = null;
-function flashPressed(code) {
-  if (!code) return;
-  const k = document.querySelector('.key[data-code="' + code + '"]');
-  if (!k) return;
-  k.classList.add('pressed');
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(function(){ k.classList.remove('pressed'); }, 250);
-}
-function notify(msg) {
-  elNotify.textContent = msg;
-  elNotify.classList.add('warn');
-  clearTimeout(notifyTimer);
-  notifyTimer = setTimeout(function(){
-    elNotify.textContent = ''; elNotify.classList.remove('warn');
-  }, 5000);
-}
-
-/* ================= Клавиатура ================= */
-function buildKb() {
-  const kb = document.getElementById('kb');
-  for (const row of KEY_ROWS) {
-    const r = document.createElement('div');
-    r.className = 'krow';
-    for (const [code, label] of row) {
-      const k = document.createElement('div');
-      k.className = 'key';
-      k.dataset.code = code;
-      if (code === 'KeyF' || code === 'KeyJ') k.classList.add('home');
-      if (code.indexOf('Key') === 0 && label.indexOf('/') >= 0) {
-        const p = label.split('/');
-        k.innerHTML = '<span class="lat">' + esc(p[0]) + '</span>' +
-                      '<span class="ru">' + esc(p[1] || '') + '</span>';
-      } else {
-        k.textContent = label;
-      }
-      r.appendChild(k);
-    }
-    kb.appendChild(r);
-  }
-}
-
-/* ================= Бонусная картинка ================= */
-function pad3(n) { return String(n).padStart(3, '0'); }
-function genImage() {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 480;
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 640, 480);
-  grad.addColorStop(0, 'hsl(' + (Math.random() * 360 | 0) + ',60%,55%)');
-  grad.addColorStop(1, 'hsl(' + (Math.random() * 360 | 0) + ',60%,30%)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 640, 480);
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = 'hsla(' + (Math.random() * 360 | 0) + ',70%,60%,.35)';
-    g.beginPath();
-    g.arc(Math.random() * 640, Math.random() * 480, 20 + Math.random() * 80, 0, 7);
-    g.fill();
-  }
-  return c.toDataURL();
+  return a;
 }
 function nextImage() {
-  imgIdx++; if (imgIdx > 999) imgIdx = 1;
-  openRatio = 0; openDone = false;
-  const probe = new Image();
-  probe.onload  = function(){ bigImg.src = probe.src;  cover(); };
-  probe.onerror = function(){ bigImg.src = genImage(); cover(); };
-  probe.src = IMG_DIR + '/' + pad3(imgIdx) + '.jpg';
+  bonus.n = GRID_MIN + Math.floor(Math.random() * (GRID_MAX - GRID_MIN + 1));
+  bonus.k = 0;
+  bonus.full = false;
+  bonus.afterFull = 0;
+  bonus.perm = shuffle([...Array(GRID_MAX).keys()]);
+  loadRandomImage();
 }
-function cover() {
-  const r = imgBox.getBoundingClientRect();
-  gridEl.innerHTML = '';
-  const size = Math.sqrt(r.width * r.height / Math.max(1, density));
-  const cols = Math.max(1, Math.round(r.width / size));
-  const rows = Math.max(1, Math.round(r.height / size));
-  totalCells = cols * rows;
-  const cw = r.width / cols, chh = r.height / rows;
-  const cells = [];
-  for (let c = 0; c < cols; c++) for (let rr = 0; rr < rows; rr++) {
-    const d = document.createElement('div');
-    d.className = 'cell';
-    d.style.left = (c * cw) + 'px';
-    d.style.top  = (rr * chh) + 'px';
-    d.style.width = cw + 'px';
-    d.style.height = chh + 'px';
-    gridEl.appendChild(d);
-    cells.push(d);
+function loadRandomImage(triesLeft) {
+  if (triesLeft === undefined) triesLeft = 5;
+  const num = 1 + Math.floor(Math.random() * IMG_COUNT);
+  const img = new Image();
+  img.onload = () => { bonus.img = img; drawBonus(); };
+  img.onerror = () => {
+    if (triesLeft > 1) loadRandomImage(triesLeft - 1);
+    else { bonus.img = proceduralImage(); drawBonus(); }
+  };
+  img.src = IMG_DIR + '/' + String(num).padStart(3, '0') + '.jpg';
+}
+function proceduralImage() {
+  const c = document.createElement('canvas');
+  c.width = 800; c.height = 500;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 800, 500);
+  grad.addColorStop(0, 'hsl(' + Math.floor(Math.random() * 360) + ',70%,60%)');
+  grad.addColorStop(1, 'hsl(' + Math.floor(Math.random() * 360) + ',70%,35%)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 800, 500);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = 'hsla(' + Math.floor(Math.random() * 360) + ',80%,60%,.5)';
+    g.beginPath();
+    g.arc(Math.random() * 800, Math.random() * 500, 10 + Math.random() * 60, 0, Math.PI * 2);
+    g.fill();
   }
-  const n = Math.round(openRatio * totalCells);
-  for (let i = cells.length - 1; i > 0; i--) {
-    const j = (Math.random() * (i + 1)) | 0;
-    const t = cells[i]; cells[i] = cells[j]; cells[j] = t;
+  return c;
+}
+function revealSquare() {
+  if (bonus.k < bonus.n) {
+    bonus.k++;
+    drawBonus();
+    if (bonus.k >= bonus.n) { bonus.full = true; bonus.afterFull = OPEN_AFTER; }
   }
-  for (let i = 0; i < n; i++) cells[i].remove();
-  openedCells = n;
 }
-function openOne() {
-  if (totalCells - openedCells <= 0) {
-    if (!openDone) { openDone = true; afterOpenLeft = IMG_NEXT_AFTER; }
-    return;
+function growGrid() {
+  bonus.errStreak++;
+  if (bonus.errStreak % ERR_INTERVAL === 0) {
+    bonus.n = Math.min(GRID_MAX, bonus.n + ERR_STEP[bonus.growStep % ERR_STEP.length]);
+    bonus.growStep++;
+    drawBonus();
   }
-  const cells = Array.prototype.slice.call(gridEl.children);
-  const i = (Math.random() * cells.length) | 0;
-  cells[i].parentNode.removeChild(cells[i]);
-  openedCells++;
-  openRatio = openedCells / totalCells;
 }
-function nextAfterKey() {
-  if (!openDone) return;
-  if (--afterOpenLeft <= 0) nextImage();
-}
-function growDensity() {
-  errCycle++;
-  density = Math.min(IMG_MAX, density + ERR_STEP[(errCycle - 1) % ERR_STEP.length]);
-  cover();
+function drawBonus() {
+  const cv = document.getElementById('imgCanvas');
+  const wrap = document.getElementById('imgWrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return;
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  if (!bonus.img) return;
+  /* вписываем картинку с сохранением пропорций (cover) */
+  const iw = bonus.img.width || bonus.img.naturalWidth;
+  const ih = bonus.img.height || bonus.img.naturalHeight;
+  const scale = Math.max(w / iw, h / ih);
+  const dw = iw * scale, dh = ih * scale;
+  g.drawImage(bonus.img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  /* сетка квадратов */
+  if (bonus.n > 0) {
+    const cols = Math.max(1, Math.round(Math.sqrt(bonus.n * w / h)));
+    const rows = Math.ceil(bonus.n / cols);
+    const cw = w / cols, chh = h / rows;
+    const revealed = new Set();
+    for (const idx of bonus.perm) {
+      if (revealed.size >= bonus.k) break;
+      if (idx < bonus.n) revealed.add(idx);
+    }
+    g.fillStyle = '#000';
+    for (let idx = 0; idx < bonus.n; idx++) {
+      if (revealed.has(idx)) continue;
+      g.fillRect(Math.floor(idx % cols) * cw, Math.floor(idx / cols) * chh, Math.ceil(cw), Math.ceil(chh));
+    }
+  }
 }
 
-/* ================= Результат ================= */
-function speed()    { return timeDur > 0 ? (rightAns * 60 / timeDur).toFixed(0) : '0'; }
-function mistakes() { return rightAns > 0 ? (wrongAns * 100 / rightAns).toFixed(1) : (wrongAns * 100).toFixed(1); }
-function resultText() {
-  return 'Результат:\n\nВерно введено: ' + rightAns +
-         '\nСкорость: ' + speed() + ' зн/мин\nОшибки: ' + mistakes() + '%';
-}
-function finish() {
-  timeDur += (Date.now() - t1) / 1000;
-  running = false; elStart.textContent = 'Старт';
-  if (confirm(resultText() + '\n\nУрок пройден! Повторить?')) {
-    newLesson();
-    running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
-  } else {
-    needNew = true;
-  }
-}
-function pauseStm() {
-  timeDur += (Date.now() - t1) / 1000;
-  running = false; elStart.textContent = 'Старт';
-  if (confirm(resultText() + '\n\nПродолжить?')) {
-    running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
-  } else {
-    needNew = true; /* при отказе — новый адаптивный урок */
-  }
-}
-
-/* ================= Авто-снижение уровня ================= */
-function checkDemote() {
-  for (const a of ['en', 'ru']) {
-    if (revCount[a] >= REVIEW_CHECK) {
-      const acc = 1 - revErr[a] / revCount[a];
-      if (acc < DEMOTE_ACC) {
-        const lk = levelKeyOf(a);
-        if (level[lk] > 0) {
-          level[lk]--; saveLevel(); refreshLevelSelect();
-          notify('Точность повторов (' + (a === 'en' ? 'латиница' : 'русские буквы') +
-                 ') ниже 60% — уровень ' + (a === 'en' ? 'латиницы' : 'русский') +
-                 ' понижен до ' + level[lk] + ', остаток урока перестроен');
-          rebuildTail();
+/* ---------------- Клавиатура ---------------- */
+const KB_ROWS = [
+  [['`','Backquote'],['1','Digit1'],['2','Digit2'],['3','Digit3'],['4','Digit4'],['5','Digit5'],['6','Digit6'],['7','Digit7'],['8','Digit8'],['9','Digit9'],['0','Digit0'],['-','Minus'],['=','Equal'],['Backspace','Backspace',true]],
+  [['Tab','Tab',true],['q','KeyQ'],['w','KeyW'],['e','KeyE'],['r','KeyR'],['t','KeyT'],['y','KeyY'],['u','KeyU'],['i','KeyI'],['o','KeyO'],['p','KeyP'],['[','BracketLeft'],[']','BracketRight'],['\\','Backslash']],
+  [['Caps','CapsLock',true],['a','KeyA'],['s','KeyS'],['d','KeyD'],['f','KeyF'],['g','KeyG'],['h','KeyH'],['j','KeyJ'],['k','KeyK'],['l','KeyL'],[';','Semicolon'],["'",'Quote'],['Enter','Enter',true]],
+  [['Shift','ShiftLeft',true],['z','KeyZ'],['x','KeyX'],['c','KeyC'],['v','KeyV'],['b','KeyB'],['n','KeyN'],['m','KeyM'],[',','Comma'],['.','Period'],['/','Slash'],['Shift','ShiftRight',true]],
+  [['Ctrl','ControlLeft',true],['Alt','AltLeft'],['Space','Space',true],['Alt','AltRight'],['Ctrl','ControlRight']]
+];
+function buildKeyboard() {
+  const kb = document.getElementById('kb');
+  kb.innerHTML = '';
+  for (const row of KB_ROWS) {
+    const div = document.createElement('div');
+    div.className = 'kbRow';
+    for (const [label, code, wide] of row) {
+      const key = document.createElement('div');
+      key.className = 'kbKey' + (wide ? ' wide' : '');
+      key.dataset.code = code;
+      if (code === 'KeyF' || code === 'KeyJ') key.classList.add('bump');
+      if (code === 'Space') {
+        key.innerHTML = '<span class="kEn">Space</span><span class="kRu">Пробел</span>';
+      } else {
+        const pair = CODE2CHAR[code];
+        if (pair && pair.ru !== pair.en) {
+          key.innerHTML = '<span class="kEn"></span><span class="kRu"></span>';
+          key.querySelector('.kEn').textContent = pair.en;
+          key.querySelector('.kRu').textContent = pair.ru;
         } else {
-          notify('Уровень ' + (a === 'en' ? 'латиницы' : 'русский') +
-                 ' уже минимальный (0) — слабые символы будут повторяться чаще');
+          key.innerHTML = '<span class="kEn"></span>';
+          key.querySelector('.kEn').textContent = pair ? pair.en : label;
         }
       }
-      revCount[a] = 0; revErr[a] = 0;
+      div.appendChild(key);
     }
+    kb.appendChild(div);
   }
 }
+function markPressed(code) {
+  const key = document.querySelector('#kb .kbKey[data-code="' + code + '"]');
+  if (!key) return;
+  key.classList.add('pressed');
+  setTimeout(() => key.classList.remove('pressed'), 250);
+}
+function highlightNeed() {
+  document.querySelectorAll('#kb .kbKey.need').forEach(k => k.classList.remove('need'));
+  const item = queue[0];
+  if (!item) return;
+  const key = document.querySelector('#kb .kbKey[data-code="' + expectedCode(item) + '"]');
+  if (key) key.classList.add('need');
+}
 
-/* ================= Ввод ================= */
-function handleChar(raw) {
-  const ch = raw.toLowerCase();
-  if (!running) {
-    if (ch === ' ') {
-      if (needNew) { needNew = false; newLesson(); }
-      running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
-    }
-    return;
-  }
-  const expected = txt.charAt(pos);
-  if (!expected) return;
-  if (ch === expected) {
-    rightAns++; leftStr += expected; pos++;
-    bumpStat(expected, true);
-    const a = alphaOf(expected);
-    if (a && revSets[a].has(expected)) revCount[a]++;
-    openOne(); nextAfterKey();
-    checkDemote();
-    if (pos >= txt.length) { finish(); return; }
-    renderLine(); setRequired(txt.charAt(pos)); updateIndicator();
+/* ---------------- Отрисовка строки и статистики ---------------- */
+function render() {
+  document.getElementById('leftRed').textContent = typed.slice(-12) || '\u00a0';
+  const rest = queue.slice(0, 16).map(it => it.ch === ' ' ? '\u00a0' : it.ch).join('');
+  document.getElementById('redRight').textContent = rest || '\u00a0';
+  highlightNeed();
+  updateLangInd();
+  updateStats();
+}
+function updateLangInd() {
+  const item = queue[0];
+  let t = mode === 'en' ? 'EN' : mode === 'ru' ? 'RU' : 'MIX';
+  if (mode === 'mix' && item) t += ' \u00b7 ' + (item.al === 'en' ? 'EN' : 'RU');
+  document.getElementById('langInd').textContent = t;
+}
+function elapsed() {
+  return timeDuration + (running && time1 ? (Date.now() - time1) / 1000 : 0);
+}
+function speed() {
+  const t = elapsed();
+  return t > 0.5 ? Math.round(rightAns * 60 / t) : 0;
+}
+function errPct() {
+  const total = rightAns + wrongAns;
+  return total ? (wrongAns * 100 / total).toFixed(1) : '0.0';
+}
+function updateStats() {
+  document.getElementById('statsLine').textContent =
+    'Скорость: ' + speed() + ' cpm \u00b7 Ошибки: ' + errPct() + '% \u00b7 Введено: ' + (rightAns + wrongAns);
+}
+
+/* ---------------- Пауза / сессии ---------------- */
+function startSession() {
+  running = true; paused = false;
+  time1 = Date.now();
+  document.getElementById('pauseBox').hidden = true;
+}
+function togglePause() {
+  if (!running) return;
+  if (!paused) {
+    timeDuration += (Date.now() - time1) / 1000;
+    time1 = 0; paused = true;
+    document.getElementById('pStats').innerHTML =
+      'Введено: ' + rightAns + '<br>Ошибок: ' + wrongAns + ' (' + errPct() + '%)<br>Скорость: ' + speed() + ' cpm';
+    document.getElementById('pauseBox').hidden = false;
   } else {
-    wrongAns++; errSince++;
-    bumpStat(expected, false);
-    const a = alphaOf(expected);
-    if (a && revSets[a].has(expected)) revErr[a]++;
-    if (errSince >= ERR_EVERY) { errSince = 0; growDensity(); }
-    renderLine();
+    startSession();
   }
 }
-
-document.addEventListener('keydown', function(e) {
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.key === 'Escape') { if (running) pauseStm(); return; }
-  if (e.repeat) return;
-  if (e.key === 'Tab') { e.preventDefault(); return; }
-  flashPressed(e.code);
-  if (e.key && e.key.length === 1) {
-    e.preventDefault();
-    handleChar(e.key);
-  }
-});
-
-/* ================= Меню ================= */
-elStart.addEventListener('click', function(e) {
-  e.preventDefault();
-  if (running) { pauseStm(); return; }
-  if (needNew) { needNew = false; newLesson(); }
-  running = true; t1 = Date.now(); elStart.textContent = 'Стоп';
-});
-elReset.addEventListener('click', function(e) {
-  e.preventDefault();
-  if (confirm('Обнулить статистику успехов и ошибок по всем символам?')) {
-    stats = { en: {}, ru: {} };
-    saveStats();
-    newLesson();
-  }
-});
-elMode.addEventListener('change', function() {
-  mode = elMode.value;
-  localStorage.setItem(LS_MODE, JSON.stringify(mode));
-  refreshLevelSelect();
-  newLesson();
-});
-elLvl.addEventListener('change', function() {
-  const v = elLvl.value;
-  if (mode === 'mix') { level.lat = +v.charAt(0); level.ru = +v.charAt(1); }
-  else { level[levelKeyOf(mode === 'lat' ? 'en' : 'ru')] = +v; }
-  saveLevel();
-  newLesson();
-});
-window.addEventListener('resize', cover);
-
-function refreshLevelSelect() {
-  elLvl.innerHTML = '';
-  if (mode === 'mix') {
-    for (let a = 0; a <= 9; a++) for (let b = 0; b <= 9; b++) {
-      const o = document.createElement('option');
-      o.value = String(a) + String(b);
-      o.textContent = String(a) + String(b) + ' — лат ' + LEVELS.en[a].slice(0, 4).join(' ') +
-                      ' + рус ' + LEVELS.ru[b].slice(0, 4).join(' ');
-      if (level.lat === a && level.ru === b) o.selected = true;
-      elLvl.appendChild(o);
-    }
-  } else {
-    const a = mode === 'lat' ? 'en' : 'ru';
-    for (let i = 0; i <= 9; i++) {
-      const o = document.createElement('option');
-      o.value = String(i);
-      o.textContent = String(i) + ' — ' + LEVELS[a][i].join(' ');
-      if (level[levelKeyOf(a)] === i) o.selected = true;
-      elLvl.appendChild(o);
-    }
-  }
+function newSession() {
+  rightAns = 0; wrongAns = 0; typed = ''; queue = [];
+  timeDuration = 0; time1 = 0;
+  running = false; paused = false;
+  document.getElementById('pauseBox').hidden = true;
+  appendChunk(); render();
 }
 
-/* ================= Старт ================= */
-buildKb();
-elMode.value = mode;
-refreshLevelSelect();
-newLesson();
+/* ---------------- Мелочи UI ---------------- */
+let noticeTimer = 0;
+function notify(text) {
+  const el = document.getElementById('notice');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => el.classList.remove('show'), 4000);
+}
+function syncLvlSelects() {
+  document.getElementById('lblEn').style.display = mode === 'ru' ? 'none' : '';
+  document.getElementById('lblRu').style.display = mode === 'en' ? 'none' : '';
+  document.getElementById('lvlEn').value = lvl.en;
+  document.getElementById('lvlRu').value = lvl.ru;
+}
+function applySettings() {
+  document.getElementById('modeSel').value = mode;
+  syncLvlSelects();
+  queue = []; typed = '';
+  appendChunk(); render();
+}
+
+/* ---------------- Инициализация ---------------- */
+function init() {
+  loadStorage();
+  buildKeyboard();
+  const lvlEn = document.getElementById('lvlEn'), lvlRu = document.getElementById('lvlRu');
+  for (let i = 0; i <= 9; i++) {
+    lvlEn.appendChild(new Option(i, i));
+    lvlRu.appendChild(new Option(i, i));
+  }
+  applySettings();
+  nextImage();
+
+  window.addEventListener('keydown', handleKey);
+  window.addEventListener('resize', drawBonus);
+
+  document.getElementById('startBtn').onclick = () => running ? togglePause() : startSession();
+  document.getElementById('resumeBtn').onclick = startSession;
+  document.getElementById('newBtn').onclick = newSession;
+  document.getElementById('modeSel').onchange = e => { mode = e.target.value; saveStorage(); applySettings(); };
+  lvlEn.onchange = e => { lvl.en = +e.target.value; saveStorage(); rebuildQueue(); };
+  lvlRu.onchange = e => { lvl.ru = +e.target.value; saveStorage(); rebuildQueue(); };
+  document.getElementById('resetBtn').onclick = () => {
+    if (confirm('Обнулить всю статистику символов?')) {
+      stats = {en:{}, ru:{}};
+      review = {en:{n:0,ok:0,err:0}, ru:{n:0,ok:0,err:0}};
+      saveStorage(); notify('Статистика обнулена');
+    }
+  };
+  document.getElementById('expBtn').onclick = () =>
+    prompt('Скопируйте строку и сохраните — на другом компьютере нажмите «Импорт»:',
+           JSON.stringify({stats, lvl}));
+  document.getElementById('impBtn').onclick = () => {
+    const s = prompt('Вставьте строку, скопированную через «Экспорт»:');
+    if (!s) return;
+    try {
+      const o = JSON.parse(s);
+      if (o.stats) stats = o.stats;
+      if (o.lvl) lvl = o.lvl;
+      saveStorage(); syncLvlSelects(); rebuildQueue();
+      notify('Прогресс загружен');
+    } catch (e) { alert('Не удалось разобрать строку'); }
+  };
+}
+document.addEventListener('DOMContentLoaded', init);

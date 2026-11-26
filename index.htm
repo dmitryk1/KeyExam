@@ -2,34 +2,42 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KeyExam — адаптивный тренажёр слепой печати</title>
-<link href="style.css" rel="stylesheet">
+<title>KeyExam — тренажёр слепой печати</title>
+<link rel="stylesheet" href="style.css">
+<script src="script.js" defer></script>
 </head>
 <body>
 <div id="menu">
-  <ul>
-    <li><a href="#" id="startS">Старт</a></li>
-    <li><a href="#" id="resetS">Сброс статистики</a></li>
-  </ul>
-  <label>Режим:
-    <select id="modeSel">
-      <option value="lat">Латиница</option>
-      <option value="ru">Русский</option>
-      <option value="mix">Смешанный</option>
-    </select>
-  </label>
-  <label>Уровень: <select id="lvlSel"></select></label>
-  <div id="langInd"></div>
+  <button id="startBtn">Старт / Пауза</button>
+  <select id="modeSel">
+    <option value="en">English</option>
+    <option value="ru">Русский</option>
+    <option value="mix">Смешанный</option>
+  </select>
+  <label class="lvlLbl" id="lblEn">EN-ур. <select id="lvlEn"></select></label>
+  <label class="lvlLbl" id="lblRu">RU-ур. <select id="lvlRu"></select></label>
+  <button id="expBtn">Экспорт</button>
+  <button id="impBtn">Импорт</button>
+  <button id="resetBtn">Сброс статистики</button>
 </div>
-<h1 id="lessonTitle"></h1>
-<div id="notify"></div>
+<div id="langInd">EN</div>
+
 <div id="red"><div id="leftRed"></div><div id="redRight"></div></div>
-<div id="barSt"></div>
-<div id="bottom">
-  <div id="kbWrap"><div id="kb"></div></div>
-  <div id="imgBox"><img id="bigImg" alt=""><div id="grid"></div></div>
+<div id="statsLine">Нажмите любую клавишу, чтобы начать</div>
+<div id="notice"></div>
+
+<div class="bottom">
+  <div id="kb"></div>
+  <div id="imgWrap"><canvas id="imgCanvas"></canvas></div>
 </div>
-<script src="script.js"></script>
+
+<div id="pauseBox" hidden>
+  <div class="pCard">
+    <h2>Пауза</h2>
+    <div id="pStats"></div>
+    <button id="resumeBtn">Продолжить</button>
+    <button id="newBtn">Новая сессия</button>
+  </div>
+</div>
 </body>
 </html>
