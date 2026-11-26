@@ -1,0 +1,172 @@
+body {
+	background:#37466c;
+	font:normal 84% arial, tahoma, verdana;
+	color:#2b2b2b;
+}
+#tip, h1 {
+font:normal 1.5em arial, tahoma, verdana;
+color:#fff;
+}
+h1 {
+margin: 60px 20px 0;
+}
+#tip {
+margin: 0 20px;
+}
+p {
+margin: 20px;
+}
+a:hover {
+	text-decoration: underline;
+}
+a {
+	color:#333399;
+	text-decoration: none;
+}
+.redWin {
+overflow: hidden;
+height: 100%;
+width:100%;
+position: absolute;
+top: 0;
+left: 0;
+}
+#win-bg {
+border: 0;
+width: 100%;
+margin-top:2.8em;
+}
+.redV {
+height: 434px;
+width:100%;
+position: absolute;
+top: 0;
+left: 0;
+}
+#menu {
+width: 100%;
+	background:url(menu.png);
+	clear: both;
+	display: block;
+	float: left;
+}
+ul.MenuBarHorizontal
+{
+	margin: 0;
+	padding: 0 0 0 40px;
+	list-style-type: none;
+	font-size: 100%;
+	font-family: tahoma, arial, verdana;
+}
+ul.MenuBarHorizontal li
+{
+	margin: 0;
+	padding: 0;
+	list-style-type: none;
+	font-size: 1em;
+	position: relative;
+	text-align: left;
+	cursor: pointer;
+	width: auto;
+	font-style: normal;
+	line-height: normal;
+	font-variant: normal;
+	color: #000;
+	float: left;
+}
+ul.MenuBarHorizontal a
+{
+	display: block;
+	cursor: pointer;
+	padding: 0.8em 0.75em;
+	text-decoration: none;
+	color: #000;
+}
+ul.MenuBarHorizontal a:hover, ul.MenuBarHorizontal a:focus
+{
+	background-color: #33C;
+	color: #FFF;
+  -khtml-border-radius-topleft: 5px;
+  -khtml-border-radius-topright: 5px;
+  -khtml-border-radius-bottomleft: 5px;
+  -khtml-border-radius-bottomright: 5px;
+  -moz-border-radius-topleft: 5px;
+  -moz-border-radius-topright: 5px;
+  -moz-border-radius-bottomleft: 5px;
+  -moz-border-radius-bottomright: 5px;
+  -webkit-border-top-left-radius: 5px;
+  -webkit-border-top-right-radius: 5px;
+  -webkit-border-bottom-left-radius: 5px;
+  -webkit-border-bottom-right-radius: 5px;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+  border-bottom-left-radius: 5px;
+  border-bottom-right-radius: 5px;}
+ul.MenuBarHorizontal a.MenuBarItemHover
+{
+	background-color: #33C;
+	color: #FFF;
+}
+ul.MenuBarHorizontal iframe
+{
+	position: absolute;
+	z-index: 1010;
+	filter:alpha(opacity:0.1);
+}
+@media screen, projection
+{
+	ul.MenuBarHorizontal li.MenuBarItemIE
+	{
+		display: inline;
+		f\loat: left;
+		background: #FFF;
+	}
+}
+#red {
+font-size: 3.2em;
+font-family: "Courier New",Courier,monospace;
+overflow: hidden;
+height: 1.1em;
+margin:2em .2em;
+padding: 0;
+background-color: #fff;
+border: 6px solid #0054e3;
+  -khtml-border-radius-topleft: 15px;
+  -khtml-border-radius-topright: 15px;
+  -khtml-border-radius-bottomleft: 15px;
+  -khtml-border-radius-bottomright: 15px;
+  -moz-border-radius-topleft: 15px;
+  -moz-border-radius-topright: 15px;
+  -moz-border-radius-bottomleft: 15px;
+  -moz-border-radius-bottomright: 15px;
+  -webkit-border-top-left-radius: 15px;
+  -webkit-border-top-right-radius: 15px;
+  -webkit-border-bottom-left-radius: 15px;
+  -webkit-border-bottom-right-radius: 15px;
+  border-top-left-radius: 15px;
+  border-top-right-radius: 15px;
+  border-bottom-left-radius: 15px;
+  border-bottom-right-radius: 15px;}
+#leftRed {
+color:#c7c7c7;
+background-color: #e3e6e9;
+padding: 0 0 0 10px;
+float:left;
+width:50%;
+text-align:right;
+}
+#barSt {
+	background-color:#f69;
+	border: 0;
+	height: 2px;
+position: absolute;
+top: 382px;
+left: 0;
+}
+#pE {
+font-family:Lucida Sans Unicode";
+}
+.aRed {
+color: #c00;
+font-size:1.2em;
+}
