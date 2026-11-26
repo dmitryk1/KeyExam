@@ -1,62 +1,42 @@
 <!DOCTYPE html>
-<html lang="en-EN">
+<html lang="ru">
 <head>
 <meta http-equiv="content-type" content="text/html; charset=utf-8">
-<meta name="description" content="Touch typing study free online, trainer for learning the keyboard of PC, Lesson 1.">
-<title>Lesson 1: df jk - Basic lessons | Stamina online</title>
-<link rel="alternate" hreflang="ru" href="https://staminaon.com/ru/stamina1.php" />
-<link rel="alternate" hreflang="en" href="https://staminaon.com/en/typing1.php" />
-<link rel="alternate" hreflang="de" href="https://staminaon.com/de/tastschreiben1.php" />
-<link rel="alternate" hreflang="fr" href="https://staminaon.com/fr/dactylographie1.php" />
-<link href="style.css" rel="stylesheet" type="text/css">
-<script src="script.js" type="text/javascript"></script>
-<script type='text/javascript'>
-txtRight=' fffjjj ffjfj jffjj fjfjf jjfjf fj fjf fjffj jfjfj jf jfj dddjjj ddjdj jddjj djdjd jjdjd dj df jd djddj jdjdj dj dfd fd jd jfd jdf kkkddd kkdkd dkkdd kdkdk ddkdk kf jdk kj kdkkd dkdkd kj dk jdk fkjd ffkfk kffkk fkfkf kf jfk kkfkf fkffk kfkfk fk fdk fkj dfk ddfdf fddff kf dfd ffdfd jd fdd fkd jjkjk kjjkk jk jdk jkjkj kj fkj djdfk jfkkd jdjkf fjddk fkfdj kdjjf kfkjd dkffj dj fdd jk dfd jdk jd kf djfk';
-urll='https://staminaon.com/en/typing1.php';
-totalChar=400;
-</script>
-<link rel="canonical" href="https://staminaon.com/en/" />
-<link rel="icon" href="https://staminaon.com/favicon.ico" type="image/x-icon">
-<link rel="shortcut icon" href="https://staminaon.com/favicon.ico" type="image/x-icon">
-<link rel='stylesheet' id='cookie-notice-front-css' href='https://staminaon.com/wp-content/plugins/cookie-notice/css/front.min.css?ver=5.2.2' type='text/css' media='all' />
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адаптивный тренажёр слепой печати</title>
+<link rel="stylesheet" href="style.css">
+<script src="script.js"></script>
 <!--
-<script type='text/javascript' src='https://staminaon.com/wp-includes/js/jquery/jquery.js?ver=1.12.4'></script>
-<script type='text/javascript' src='https://staminaon.com/wp-includes/js/jquery/jquery-migrate.min.js?ver=1.4.1'></script>
+  Бонусная картинка: положите файлы images/001.jpg ... images/999.jpg
+  Если папки/файла нет — рисуется запасная процедурная картинка.
 -->
 </head>
-<body onkeydown="pauseEsc(event);" onkeypress="charKey=getChar(event); stamina();">
+<body>
+<div class="redV">
+  <div id="menu">
+    <ul class="MenuBarHorizontal">
+      <li><a href="#" id="startS">Start</a></li>
+      <li class="lvlLi"><span class="lvlLabel">Стартовый уровень:</span>
+        <select id="levelSel"></select></li>
+      <li><a href="#" id="resetStats">Сброс статистики</a></li>
+    </ul>
+  </div>
 
-<div class=redWin><img id="win-bg" alt="" src="https://staminaon.com/images/summer.jpg"></div>
+  <h1>Адаптивный тренажёр слепой печати</h1>
+  <noscript><p class="aRed">В браузере отключён JavaScript!</p></noscript>
 
-<div class=redV>
-<div id="menu">
-<ul id="MenuBar1" class="MenuBarHorizontal">
-<li><a href="#" onclick="startStm(); return false;" id=startS>Start</a></li>
-<li><a href="#" onclick="alert(charKey); return false;">Last input character</a></li>
-<li><a href="https://staminaon.com/ru/" target="_blank" onclick="window.close(); return thrue;">Russian</a></li><li><a href="https://staminaon.com/en/" target="_blank" onclick="window.close(); return thrue;">Lesson</a></li>
-<li><a href="https://staminaon.com/en/forum" target="_blank">Forum</a></li><li><a href="https://staminaon.com/en/#vdfoot" onclick="vd(); return false;">Media</a></li>
-<li><a href="https://stamina.ru/" target="_blank" title="Site by Alexey Kazantsev" rel="nofollow">Stamina.ru</a></li>
-</ul>
+  <div id="red">
+    <div id="leftRed"></div>
+    <div id="redRight"></div>
+  </div>
+  <div id="barSt"></div>
+
+  <div id="notice"></div>
+  <div id="statLine">Пробел — старт, Esc — пауза</div>
+
+  <div id="picWrap"><canvas id="picCanvas"></canvas></div>
+
+  <div id="keyboard"></div>
 </div>
-<h1>Lesson 1: df jk</h1>
-<script type="text/javascript"> </script><noscript><p class="aRed">In your browser JavaScript is disabled!</p></noscript>
-
-<div id=red><div id=leftRed>Space - START,&nbsp; </div><div id=redRight>Esc - STOP/Exit</div>
-</div>
-<div id=barSt noshade style="width:0%;"></div>
-</div>
-<!--LiveInternet counter--><script type="text/javascript">document.write('<a href="//www.liveinternet.ru/click" '+ 'target="_blank"><img src="//counter.yadro.ru/hit?t44.1;r'+ escape(document.referrer)+((typeof(screen)=='undefined')?'': ';s'+screen.width+'*'+screen.height+'*'+(screen.colorDepth? screen.colorDepth:screen.pixelDepth))+';u'+escape(document.URL)+ ';h'+escape(document.title.substring(0,150))+';'+Math.random()+ '" alt="" title="LiveInternet" '+ 'border="0" width="31" height="31"><\/a>') </script><!--/LiveInternet-->
-
-<script type='text/javascript'>
-/* <![CDATA[ */
-var cnArgs = {"ajaxurl":"https:\/\/staminaon.com\/wp-admin\/admin-ajax.php","hideEffect":"fade","onScroll":"no","onScrollOffset":"100","cookieName":"cookie_notice_accepted","cookieValue":"true","cookieTime":"31536000","cookiePath":"\/","cookieDomain":"","redirection":"","cache":"","refuse":"no","revoke_cookies":"0","revoke_cookies_opt":"automatic","secure":"1"};
-/* ]]> */
-</script>
-<!--
-<script type='text/javascript' src='https://staminaon.com/wp-content/plugins/cookie-notice/js/front.min.js?ver=1.2.46'></script>
--->
-<div id="cookie-notice" role="banner" class="cn-bottom wp-default" style="color: #fff; background-color: #969696;"><div class="cookie-notice-container"><span id="cn-notice-text">We use cookies to ensure that we give you the best experience on our website. If you continue to use this site we will assume that you are happy with it.</span><a href="#" id="cn-accept-cookie" data-cookie-set="accept" class="cn-set-cookie cn-button wp-default button">Ok</a><a href="https://staminaon.com/en/privacy-policy.php" id="cn-more-info" class="cn-more-info cn-button wp-default button">Privacy policy</a>
-</div></div>
-
 </body>
 </html>
