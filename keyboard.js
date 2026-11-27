@@ -1,5 +1,5 @@
 /* keyboard.js — только отрисовка и подсветка клавиш.
-   Не знает ни про очередь, ни про статистику, ни про паузу. */
+   Не знает ни про очередь, ни про статистику, ни про картинку. */
 (function (global) {
   'use strict';
 
@@ -10,6 +10,9 @@
     ['z','x','c','v','b','n','m',',','.','/'],
     [' ']
   ];
+  // Сдвиг рядов, как на настоящей клавиатуре: верхний прижат влево,
+  // каждый следующий чуть правее. Пробельный ряд — почти влево.
+  var ROW_OFFSET = [0, 19, 38, 57, 12];
 
   var CODE = {
     '`':'Backquote','-':'Minus','=':'Equal','[':'BracketLeft',']':'BracketRight',
@@ -20,7 +23,7 @@
     '[':'х',']':'ъ','a':'ф','s':'ы','d':'в','f':'а','g':'п','h':'р','j':'о','k':'л','l':'д',
     ';':'ж','\'':'э','z':'я','x':'ч','c':'с','v':'м','b':'и','n':'т','m':'ь',',':'б','.':'ю','/':'.'
   };
-  var BUMP = { 'f':1, 'j':1 }; // подчёркнутые клавиши (а и о — те же физические клавиши)
+  var BUMP = { 'f':1, 'j':1 }; // а и о — те же физические клавиши
 
   var el = {};      // code -> элемент клавиши
   var ruCode = {};  // русский символ -> code
@@ -36,17 +39,15 @@
     });
   }
 
-  function codeOf(ch) {
-    return CODE[ch] || ruCode[ch] || null;
-  }
-
+  function codeOf(ch) { return CODE[ch] || ruCode[ch] || null; }
   function isKnown(code) { return !!el[code]; }
 
   function init(container) {
     buildMaps();
-    LAYOUT.forEach(function (row) {
+    LAYOUT.forEach(function (row, ri) {
       var r = document.createElement('div');
       r.className = 'kb-row';
+      r.style.marginLeft = ROW_OFFSET[ri] + 'px';
       row.forEach(function (ch) {
         var c = codeOf(ch);
         var k = document.createElement('div');
