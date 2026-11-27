@@ -2,42 +2,38 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KeyExam — адаптивный тренажёр слепой печати</title>
+<title>KeyExam — тренажёр слепой печати</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="topbar">
-  <select id="modeSel" title="Режим набора">
-    <option value="EN">Латиница</option>
-    <option value="RU">Кириллица</option>
-    <option value="MIX">Смешанный</option>
+<div id="menu">
+  <button id="newSess" title="Начать заново: очередь и счётчики обнуляются, статистика символов сохраняется">Новая сессия</button>
+  <select id="modeSel" title="Режим раскладки">
+    <option value="en">Латиница</option>
+    <option value="ru">Кириллица</option>
+    <option value="mix">Смешанный</option>
   </select>
-  <label class="lbl">Уровень:
-    <input id="levelInput" type="number" min="2" max="99" step="1" value="2"
-      title="Сколько символов уже освоено. 99 — все символы. Уровень задаёт стартовую точку на новом компьютере">
-  </label>
-  <span id="sessionInfo">Верно: 0 · Скорость: 0 зн/мин · Ошибки: 0%</span>
-  <button id="resetBtn">Сброс статистики</button>
-  <span id="modeLabel">EN</span>
+  <span class="mlabel">ур. EN</span>
+  <select id="lvEn" title="Сколько латинских символов уже в обороте"></select>
+  <span class="mlabel">ур. RU</span>
+  <select id="lvRu" title="Сколько русских символов уже в обороте"></select>
+  <button id="resetStats" title="Обнулить статистику и вернуть уровень 2">Сброс статистики</button>
+  <span id="langTag">EN</span>
 </div>
-
-<div id="typingArea">
+<div id="lineWrap">
   <div id="red">
-    <div id="leftRed">Печатайте — набор идёт без пауз и «уроков»</div>
-    <div id="redRight"></div>
+    <div id="leftRed"></div><div id="redRight"></div>
   </div>
-  <div id="toast"></div>
+  <div id="barSt"></div>
+  <div id="resultLine">Нажмите любую клавишу урока — счёт начнётся автоматически</div>
 </div>
-
-<div id="bottomArea">
-  <div id="kbWrap">
-    <div id="statsBlock"></div>
-    <div id="keyboard"></div>
+<div id="bottom">
+  <div id="leftCol">
+    <div id="statsPanel" title="Символы в обороте: сколько введено и % ошибок"></div>
+    <div id="kbd"></div>
   </div>
-  <div id="picWrap"><canvas id="picCanvas"></canvas></div>
+  <div id="picArea"><canvas id="picCanvas"></canvas></div>
 </div>
-
 <script src="keyboard.js"></script>
 <script src="picture.js"></script>
 <script src="main.js"></script>

@@ -1,303 +1,277 @@
-/* main.js — дирижёр: очередь, статистика, уровни, авто-расширение набора.
-   Единственный модуль, который знает про сессию и вызывает клавиатуру/картинку. */
-(function () {
-'use strict';
+/* main.js — дирижёр: очередь, статистика, уровни, режимы.
+   Единственный модуль, который знает про keyboard.js и picture.js. */
+(function (global) {
+  'use strict';
 
-// ===== Настройки =====
-var IDLE_GAP          = 10;     // сек: пауза дольше — время и первый ввод не учитываются
-var WINDOW            = 30;     // окно последних вводов символа (веса и разблокировка)
-var UNLOCK_ERR        = 0.03;   // ошибок меньше 3% в окне — новая пара
-var UNLOCK_MIN        = 20;     // минимум появлений в окне для разблокировки
-var UNLOCK_RELAX_N    = 80;     // страховка от застоя
-var UNLOCK_RELAX_ERR  = 0.08;
-var CHECK_EVERY       = 10;     // период проверки, в символах
-var W_FLOOR = 0.15, W_CAP = 5; // границы веса символа (освоенные не исчезают)
-var QUEUE_MIN = 60;            // буфер очереди
+  // ===== Настройки =====
+  var IDLE_GAP = 10;           // пауза больше этой величины (сек) выбрасывается из учёта,
+                               // первый после паузы ввод не считается
+  var WINDOW = 30;             // окно последних вводов для проверки освоенности
+  var CHECK_EVERY = 10;        // проверка на ввод новой пары — каждые N вводов
+  var UNLOCK_ERR = 0.03;       // ошибок в окне меньше 3% — символ освоен
+  var UNLOCK_MIN_IN_WIN = 20;  // минимум появлений символа в окне
+  var STAGNATION_N = 80;       // страховка от застоя: появлений всего >= 80
+  var STAGNATION_ERR = 0.08;   // и ошибок меньше 8% — пара вводится всё равно
+  var BUFFER_TARGET = 60;      // длина буфера очереди (на экране видно ~40)
+  var SPACE_P = 0.18;          // вероятность пробела после символа
+  var MAX_RUN = 2;             // не более двух одинаковых подряд (пробел — один)
 
-// ===== Порядок изучения: пары на одних и тех же клавишах =====
-var EN_ORDER = 'fjdksla;gheirutywoqp';             // 20 символов, 10 пар
-var RU_ORDER = 'аовлыдфжпрушкгенцщйзчсямитьбюхъэё'; // 33 символа (пары + ё)
+  var LEVELS = {
+    en: [['f','j'],['d','k'],['s','l'],['a',';'],['g','h'],['e','i'],['r','u'],['t','y'],['w','o'],['q','p']],
+    ru: [['а','о'],['в','л'],['ы','д'],['ф','ж'],['п','р'],['у','ш'],['к','г'],['е','н'],['ц','щ'],['й','з'],
+         ['ь','т'],['и','м'],['с','ч'],['я','э'],['х','ъ'],['б','ю'],['ё']]
+  };
 
-// символ -> физическая клавиша (event.code)
-var CODE = {
-  'f':'KeyF','j':'KeyJ','d':'KeyD','k':'KeyK','s':'KeyS','l':'KeyL',
-  'a':'KeyA',';':'Semicolon','g':'KeyG','h':'KeyH','e':'KeyE','i':'KeyI',
-  'r':'KeyR','u':'KeyU','t':'KeyT','y':'KeyY','w':'KeyW','o':'KeyO',
-  'q':'KeyQ','p':'KeyP',
-  'а':'KeyF','о':'KeyJ','в':'KeyD','л':'KeyK','ы':'KeyS','д':'KeyL',
-  'ф':'KeyA','ж':'Semicolon','п':'KeyG','р':'KeyH','у':'KeyE','ш':'KeyI',
-  'к':'KeyR','г':'KeyU','е':'KeyT','н':'KeyY','ц':'KeyW','щ':'KeyO',
-  'й':'KeyQ','з':'KeyP','ч':'KeyX','с':'KeyC','я':'KeyZ','м':'KeyV',
-  'и':'KeyB','т':'KeyN','ь':'KeyM','б':'Comma','ю':'Period',
-  'х':'BracketLeft','ъ':'BracketRight','э':'Quote','ё':'Backquote'
-};
-var CODE_REV = {};
-for (var c in CODE) CODE_REV[CODE[c]] = true;
+  // ===== Состояние =====
+  var mode = 'en';
+  var unlocked = { en: 2, ru: 2 };  // сколько символов каждого алфавита в обороте
+  var stats = {};                   // символ -> {h: успехи, e: ошибки}
+  var queue = [];
+  var typedTail = '';
+  var hits = 0, errs = 0, usedTime = 0, typedCount = 0;
+  var windowBuf = [];               // последние WINDOW вводов: {ch, ok}
+  var started = false, lastPress = 0;
 
-// ===== Состояние =====
-var stats = loadStats();
-var storedUnlock = {
-  EN: parseInt(localStorage.getItem('ke_un_EN') || '0', 10) || 0,
-  RU: parseInt(localStorage.getItem('ke_un_RU') || '0', 10) || 0
-};
-var unlocked = { EN: 0, RU: 0 };
-var mode  = localStorage.getItem('ke_mode') || 'EN';
-var level = parseInt(localStorage.getItem('ke_level') || '2', 10) || 2;
-var queue = [], typedLog = [], pressCount = 0;
-var session = { ok: 0, err: 0, active: 0 };
-var lastPress = 0, warmup = false;
+  var elLeft, elRight, elBar, elResult, elStats, elLangTag, modeSel, lvEn, lvRu;
 
-// ===== Статистика символов =====
-function getStat(key) {
-  if (!stats[key]) stats[key] = { ok: 0, err: 0, rec: [], used: false };
-  return stats[key];
-}
-function bumpStat(key, ok) {
-  var st = getStat(key);
-  if (ok) st.ok++; else st.err++;
-  st.rec.push(ok ? 1 : 0);
-  if (st.rec.length > WINDOW) st.rec.shift();
-}
-function loadStats() { try { return JSON.parse(localStorage.getItem('ke_stats') || '{}'); } catch (e) { return {}; } }
-function saveStats() { try { localStorage.setItem('ke_stats', JSON.stringify(stats)); } catch (e) {} }
-function saveUnlocked() {
-  localStorage.setItem('ke_un_EN', storedUnlock.EN);
-  localStorage.setItem('ke_un_RU', storedUnlock.RU);
-}
+  function $(id) { return document.getElementById(id); }
+  function flatOf(lang) { return [].concat.apply([], LEVELS[lang]); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function langOf(ch) { return /[\u0400-\u04FF]/.test(ch) ? 'ru' : 'en'; }
 
-// ===== Уровни =====
-function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-function clampEven(v, a, b) {
-  v = clamp(v, a, b);
-  if (v >= b) return b;
-  return v % 2 === 0 ? v : Math.min(v + 1, b);
-}
-/* Уровень = сколько символов в наборе. 99 — все. */
-function levelCounts(lv) {
-  var res = { EN: 0, RU: 0 };
-  if (mode === 'EN') {
-    res.EN = clampEven(lv, 2, 20);
-  } else if (mode === 'RU') {
-    res.RU = (lv >= 33) ? 33 : clampEven(lv, 2, 33);
-  } else {
-    if (lv >= 99) { res.EN = 20; res.RU = 33; }
-    else {
-      var n = clamp(lv, 4, 53);
-      res.EN = Math.min(20, Math.round(n * 20 / 53));
-      res.RU = Math.min(33, Math.max(2, n - res.EN));
-      res.RU = (res.RU >= 33) ? 33 : clampEven(res.RU, 2, 33);
-    }
+  function poolOf() {
+    if (mode === 'en') return flatOf('en').slice(0, unlocked.en);
+    if (mode === 'ru') return flatOf('ru').slice(0, unlocked.ru);
+    return flatOf('en').slice(0, unlocked.en).concat(flatOf('ru').slice(0, unlocked.ru));
   }
-  return res;
-}
-function applyLevel(reset) {
-  var lc = levelCounts(level);
-  if (reset) {
-    unlocked.EN = storedUnlock.EN = lc.EN;
-    unlocked.RU = storedUnlock.RU = lc.RU;
-  } else {
-    unlocked.EN = storedUnlock.EN || lc.EN;
-    unlocked.RU = storedUnlock.RU || lc.RU;
-  }
-}
-function activeAlphas() {
-  return mode === 'EN' ? ['EN'] : mode === 'RU' ? ['RU'] : ['EN', 'RU'];
-}
 
-// ===== Веса и генерация очереди =====
-function weightOf(alpha, ch) {
-  var st = getStat(alpha === 'SP' ? 'SP' : alpha + ':' + ch);
-  var n = st.rec.length, okR = 0;
-  for (var i = 0; i < n; i++) if (st.rec[i]) okR++;
-  var rate = n ? (n - okR) / n : 0;
-  var w = (1 + 2 * rate) / (1 + 0.12 * okR);
-  if (st.ok + st.err < 10) w *= 1.6; // свежие символы показываются чаще
-  if (w < W_FLOOR) w = W_FLOOR;
-  if (w > W_CAP) w = W_CAP;
-  return w;
-}
-function pickWeighted() {
-  var pool = [], total = 0;
-  activeAlphas().forEach(function (a) {
-    var list = a === 'EN' ? EN_ORDER : RU_ORDER;
-    for (var i = 0; i < unlocked[a]; i++) {
-      var ch = list[i], w = weightOf(a, ch);
-      pool.push({ ch: ch, alpha: a, w: w }); total += w;
-    }
-  });
-  pool.push({ ch: ' ', alpha: 'SP', w: 0.9 }); total += 0.9;
-  var r = Math.random() * total;
-  for (var i = 0; i < pool.length; i++) { r -= pool[i].w; if (r <= 0) return pool[i]; }
-  return pool[pool.length - 1];
-}
-function nextItem() {
-  for (var t = 0; t < 30; t++) {
-    var it = pickWeighted();
+  function weight(ch) {
+    var st = stats[ch];
+    if (!st) return 1;
+    return Math.max((1 + st.e * 2) / (1 + st.h * 0.35), 0.15);
+  }
+
+  // Очередь генерируется лениво: пул символов читается на каждый новый символ,
+  // поэтому только что открывшиеся символы попадают в очередь почти сразу.
+  function pickNext() {
     var n = queue.length;
-    if (it.ch === ' ') {
-      if (n === 0 || queue[n - 1].ch === ' ') continue; // пробел — только одиночный
-    } else if (n >= 2 && queue[n - 1].ch === it.ch && queue[n - 2].ch === it.ch) {
-      continue; // не больше двух одинаковых подряд
-    }
-    return it;
+    var last = n ? queue[n - 1] : '';
+    if (last && last !== ' ' && Math.random() < SPACE_P) return ' ';
+    var pool = poolOf();
+    var ex = {};
+    if (n >= 2 && queue[n - 1] === queue[n - 2]) ex[queue[n - 1]] = 1; // не больше 2 подряд
+    var cand = pool.filter(function (c) { return !ex[c]; });
+    if (!cand.length) cand = pool;
+    var total = 0, i;
+    for (i = 0; i < cand.length; i++) total += weight(cand[i]);
+    var r = Math.random() * total;
+    for (i = 0; i < cand.length; i++) { r -= weight(cand[i]); if (r <= 0) return cand[i]; }
+    return cand[cand.length - 1];
   }
-  return { ch: ' ', alpha: 'SP' };
-}
-function fillQueue() { while (queue.length < QUEUE_MIN) queue.push(nextItem()); }
-function codeOf(ch) { return ch === ' ' ? 'Space' : CODE[ch]; }
 
-// ===== Авто-расширение набора =====
-function checkUnlock() {
-  ['EN', 'RU'].forEach(function (a) {
-    var list = a === 'EN' ? EN_ORDER : RU_ORDER;
-    if (unlocked[a] >= list.length) return;
-    for (var i = 0; i < unlocked[a]; i++) {
-      var st = getStat(a + ':' + list[i]);
-      var n = st.rec.length;
-      if (n < UNLOCK_MIN) continue;
-      var errs = 0;
-      for (var k = 0; k < n; k++) if (!st.rec[k]) errs++;
-      var rate = errs / n;
-      if ((rate < UNLOCK_ERR || (n >= UNLOCK_RELAX_N && rate < UNLOCK_RELAX_ERR)) && !st.used) {
-        st.used = true; st.rec = [];
-        var add = Math.min(2, list.length - unlocked[a]);
-        var names = [];
-        for (var m = 0; m < add; m++) names.push(list[unlocked[a] + m]);
-        unlocked[a] += add;
-        storedUnlock[a] = Math.max(storedUnlock[a], unlocked[a]);
-        saveUnlocked();
-        toast('Открыты новые символы: ' + names.join(' '));
-        return; // по одной паре за проверку на алфавит
+  function ensureQueue() { while (queue.length < BUFFER_TARGET) queue.push(pickNext()); }
+
+  // Новый символ сразу вставляется в очередь ближе к началу — через несколько нажатий он уже на строке
+  function injectChar(ch) {
+    var times = 3 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < times; i++) {
+      var pos = 4 + Math.floor(Math.random() * Math.max(1, Math.min(queue.length, BUFFER_TARGET - 8)));
+      queue.splice(pos, 0, ch);
+    }
+  }
+
+  function unlockPair(lang) {
+    var flat = flatOf(lang);
+    var newChars = flat.slice(unlocked[lang], unlocked[lang] + 2);
+    if (!newChars.length) return false;
+    unlocked[lang] += newChars.length;
+    newChars.forEach(injectChar);
+    save();
+    syncSelects();
+    renderStats();
+    return true;
+  }
+
+  function maybeUnlock() {
+    var langs = (mode === 'mix') ? ['en', 'ru'] : [mode];
+    for (var li = 0; li < langs.length; li++) {
+      var lang = langs[li];
+      var flat = flatOf(lang);
+      if (unlocked[lang] >= flat.length) continue;
+      var pool = flat.slice(0, unlocked[lang]);
+      for (var i = 0; i < pool.length; i++) {
+        var ch = pool[i];
+        var app = 0, err = 0;
+        for (var w = 0; w < windowBuf.length; w++) {
+          if (windowBuf[w].ch === ch) { app++; if (!windowBuf[w].ok) err++; }
+        }
+        var st = stats[ch] || { h: 0, e: 0 };
+        var totalApp = st.h + st.e;
+        var rateWin = app ? err / app : 1;
+        var rateAll = totalApp ? st.e / totalApp : 1;
+        var matured = (app >= UNLOCK_MIN_IN_WIN && rateWin < UNLOCK_ERR) ||
+                      (totalApp >= STAGNATION_N && rateAll < STAGNATION_ERR);
+        if (matured) { unlockPair(lang); break; }
       }
     }
-  });
-}
-
-// ===== Ввод =====
-function onKeyDown(e) {
-  var t = e.target && e.target.tagName;
-  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || t === 'BUTTON') return;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'Space' || e.code === 'Backspace' || e.code === 'Tab') e.preventDefault();
-  if (e.code === 'Escape') return; // пауз больше нет
-  var known = CODE_REV[e.code] || e.code === 'Space';
-  if (!known) return;
-
-  var now = Date.now();
-  if (lastPress) {
-    var gap = now - lastPress;
-    if (gap > IDLE_GAP * 1000) warmup = true;      // пауза: время не учитываем
-    else session.active += gap / 1000;
-  }
-  lastPress = now;
-  Keyboard.flash(e.code);
-
-  if (warmup) { // первый после паузы ввод — в статистику не идёт
-    warmup = false;
-    toast('Пауза больше ' + IDLE_GAP + ' с — этот ввод не учтён');
-    return;
   }
 
-  var cur = queue[0];
-  if (!cur) return;
-  var ok = e.code === codeOf(cur.ch);
-  Picture.registerPress(ok);
-  bumpStat(cur.alpha === 'SP' ? 'SP' : cur.alpha + ':' + cur.ch, ok);
-  if (ok) { session.ok++; typedLog.push(cur.ch); } else session.err++;
-
-  queue.shift(); fillQueue(); pressCount++;
-  if (pressCount % CHECK_EVERY === 0) {
-    checkUnlock(); renderStatsBlock(); saveStats();
+  function record(ch, ok) {
+    if (!stats[ch]) stats[ch] = { h: 0, e: 0 };
+    stats[ch][ok ? 'h' : 'e']++;
   }
-  renderTyping(); renderStatus();
-  if (queue.length) Keyboard.highlight(codeOf(queue[0].ch));
-}
 
-// ===== Отрисовка =====
-function renderTyping() {
-  document.getElementById('leftRed').textContent = typedLog.slice(-12).join('');
-  document.getElementById('redRight').textContent =
-    queue.slice(0, 16).map(function (x) { return x.ch; }).join('');
-}
-function renderStatus() {
-  var sp = session.ok * 60 / Math.max(session.active, 0.5);
-  var tot = session.ok + session.err;
-  var errs = tot ? 100 * session.err / tot : 0;
-  document.getElementById('sessionInfo').textContent =
-    'Верно: ' + session.ok + ' · Скорость: ' + sp.toFixed(0) + ' зн/мин · Ошибки: ' + errs.toFixed(1) + '%';
-}
-function renderStatsBlock() {
-  var el = document.getElementById('statsBlock');
-  var html = '';
-  activeAlphas().forEach(function (a) {
-    var list = a === 'EN' ? EN_ORDER : RU_ORDER;
-    for (var i = 0; i < unlocked[a]; i++) {
-      var ch = list[i], st = getStat(a + ':' + ch);
-      var n = st.ok + st.err, pct = n ? 100 * st.err / n : 0;
-      html += '<div class="stat-cell' + (pct > 10 ? ' bad' : '') + '">' +
-              '<b>' + ch + '</b><span>' + (a === 'EN' ? 'EN' : 'RU') + '</span>' +
-              '<span>' + n + ' · ' + pct.toFixed(1) + '%</span></div>';
+  // ===== Отрисовка =====
+  function renderLine() {
+    elLeft.textContent = typedTail.slice(-12);
+    elRight.textContent = queue.slice(0, 40).join('');
+  }
+  function renderResult() {
+    var spd = usedTime > 0 ? Math.round(hits * 60 / usedTime) : 0;
+    var pct = hits > 0 ? (errs * 100 / hits) : (errs ? 100 : 0);
+    elResult.textContent = 'Верно: ' + hits + ' · Скорость: ' + spd + ' зн/мин · Ошибки: ' + pct.toFixed(1) + '%';
+  }
+  function renderBar() {
+    var ok = 0;
+    for (var i = 0; i < windowBuf.length; i++) if (windowBuf[i].ok) ok++;
+    var acc = windowBuf.length ? ok * 100 / windowBuf.length : 0;
+    elBar.style.width = acc.toFixed(1) + '%';
+  }
+  function renderTag() {
+    if (mode !== 'mix') { elLangTag.textContent = mode.toUpperCase(); return; }
+    var req = queue[0];
+    elLangTag.textContent = req ? ('MIX · ' + (langOf(req) === 'ru' ? 'RU' : 'EN')) : 'MIX';
+  }
+  function renderStats() {
+    var arr = poolOf();
+    arr.push(' ');
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+      var ch = arr[i] === ' ' ? '␣' : arr[i];
+      var st = stats[arr[i]] || { h: 0, e: 0 };
+      var tot = st.h + st.e;
+      var pct = tot ? (st.e * 100 / tot) : 0;
+      var safe = (ch === '<') ? '&lt;' : ch;
+      html += '<div class="tile' + (pct > 10 ? ' bad' : '') + '"><b>' + safe + '</b><span>' +
+              st.h + ' · ' + pct.toFixed(1) + '%</span></div>';
     }
-  });
-  var sp = getStat('SP'), nsp = sp.ok + sp.err, psp = nsp ? 100 * sp.err / nsp : 0;
-  html += '<div class="stat-cell"><b>␣</b><span>пробел</span><span>' + nsp + ' · ' + psp.toFixed(1) + '%</span></div>';
-  el.innerHTML = html;
-}
-var toastTimer = null;
-function toast(msg) {
-  var t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2500);
-}
+    elStats.innerHTML = html;
+  }
+  function renderAll() {
+    renderLine(); renderResult(); renderBar(); renderTag(); renderStats();
+    Keyboard.highlight(Keyboard.codeOf(queue[0] || ' '));
+  }
 
-// ===== Управление =====
-function rebuildAll() {
-  queue = []; fillQueue();
-  renderTyping(); renderStatus(); renderStatsBlock();
-  if (queue.length) Keyboard.highlight(codeOf(queue[0].ch));
-}
-function init() {
-  applyLevel(false);
-  Keyboard.init();
-  Picture.init('picCanvas');
-  fillQueue();
-  renderTyping(); renderStatus(); renderStatsBlock();
-  if (queue.length) Keyboard.highlight(codeOf(queue[0].ch));
+  // ===== Сессия и хранение =====
+  function newSession() {
+    queue = []; ensureQueue();
+    typedTail = ''; hits = 0; errs = 0; usedTime = 0; typedCount = 0;
+    windowBuf = []; started = false; lastPress = 0;
+    renderAll();
+  }
 
-  document.getElementById('modeSel').value = mode;
-  document.getElementById('levelInput').value = level;
-  document.getElementById('modeLabel').textContent =
-    mode === 'EN' ? 'EN' : mode === 'RU' ? 'RU' : 'MIX';
+  function save() {
+    try {
+      localStorage.setItem('keyexam', JSON.stringify({ mode: mode, unlocked: unlocked, stats: stats }));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem('keyexam') || 'null');
+      if (!s) return;
+      if (['en', 'ru', 'mix'].indexOf(s.mode) >= 0) mode = s.mode;
+      if (s.unlocked) { unlocked.en = clamp(s.unlocked.en | 0, 2, 20); unlocked.ru = clamp(s.unlocked.ru | 0, 2, 33); }
+      if (s.stats && typeof s.stats === 'object') stats = s.stats;
+    } catch (e) {}
+  }
 
-  document.getElementById('modeSel').addEventListener('change', function (e) {
-    mode = e.target.value;
-    localStorage.setItem('ke_mode', mode);
-    document.getElementById('modeLabel').textContent =
-      mode === 'EN' ? 'EN' : mode === 'RU' ? 'RU' : 'MIX';
-    applyLevel(false);
-    rebuildAll();
-  });
-  document.getElementById('levelInput').addEventListener('change', function (e) {
-    level = clamp(parseInt(e.target.value, 10) || 2, 2, 99);
-    e.target.value = level;
-    localStorage.setItem('ke_level', level);
-    applyLevel(true); // явная установка уровня — старт с этой точки
-    rebuildAll();
-  });
-  document.getElementById('resetBtn').addEventListener('click', function () {
-    stats = {};
-    storedUnlock = { EN: 0, RU: 0 };
-    try { localStorage.removeItem('ke_stats');
-          localStorage.removeItem('ke_un_EN'); localStorage.removeItem('ke_un_RU'); } catch (e) {}
-    applyLevel(true);
-    session = { ok: 0, err: 0, active: 0 };
-    toast('Статистика сброшена');
-    rebuildAll();
-  });
+  // ===== Ввод =====
+  function onKeyDown(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'Escape') return; // пауз больше нет
+    if (!Keyboard.isKnown(e.code)) return;
+    if (e.code === 'Space') e.preventDefault();
 
-  document.addEventListener('keydown', onKeyDown);
-}
+    var now = Date.now();
+    var gap = started ? (now - lastPress) / 1000 : 0;
+    lastPress = now;
+    started = true;
 
-init();
-})();
+    var req = queue[0];
+    if (!req) return;
+    var want = Keyboard.codeOf(req);
+    var ok = (e.code === want);
+
+    if (gap > IDLE_GAP) {
+      // первый после долгой паузы — вне учёта; двигаем только если верно
+      if (ok) { typedTail += req; queue.shift(); ensureQueue(); }
+      Keyboard.press(e.code);
+      renderAll();
+      return;
+    }
+
+    usedTime += gap;
+    if (ok) {
+      hits++;
+      record(req, true);
+      windowBuf.push({ ch: req, ok: true });
+      Picture.registerPress(true);
+      typedTail += req;
+      queue.shift();
+      ensureQueue();
+    } else {
+      errs++;
+      record(req, false);
+      windowBuf.push({ ch: req, ok: false });
+      Picture.registerPress(false);
+      // очередь не двигается: ошибочный ввод не продвигает текст
+    }
+    while (windowBuf.length > WINDOW) windowBuf.shift();
+    typedCount = hits + errs;
+    if (typedCount % CHECK_EVERY === 0) maybeUnlock();
+
+    Keyboard.press(e.code);
+    renderAll();
+  }
+
+  // ===== Селекты и меню =====
+  function buildSelects() {
+    var v, o;
+    for (v = 2; v <= 20; v += 2) { o = document.createElement('option'); o.value = v; o.textContent = v; lvEn.appendChild(o); }
+    for (v = 2; v <= 32; v += 2) { o = document.createElement('option'); o.value = v; o.textContent = v; lvRu.appendChild(o); }
+    o = document.createElement('option'); o.value = 33; o.textContent = 33; lvRu.appendChild(o);
+  }
+  function syncSelects() {
+    lvEn.value = String(clamp(unlocked.en, 2, 20));
+    lvRu.value = String(clamp(unlocked.ru, 2, 33));
+    lvEn.disabled = (mode === 'ru');
+    lvRu.disabled = (mode === 'en');
+  }
+
+  function init() {
+    elLeft = $('leftRed'); elRight = $('redRight'); elBar = $('barSt');
+    elResult = $('resultLine'); elStats = $('statsPanel'); elLangTag = $('langTag');
+    modeSel = $('modeSel'); lvEn = $('lvEn'); lvRu = $('lvRu');
+
+    Keyboard.init($('kbd'));
+    Picture.init($('picCanvas'));
+    load();
+    modeSel.value = mode;
+    buildSelects(); syncSelects();
+    newSession();
+
+    modeSel.onchange = function () { mode = modeSel.value; save(); syncSelects(); newSession(); };
+    lvEn.onchange = function () { unlocked.en = clamp(parseInt(lvEn.value, 10) || 2, 2, 20); save(); newSession(); };
+    lvRu.onchange = function () { unlocked.ru = clamp(parseInt(lvRu.value, 10) || 2, 2, 33); save(); newSession(); };
+    $('newSess').onclick = newSession;
+    $('resetStats').onclick = function () {
+      if (!confirm('Обнулить всю статистику и вернуть уровень 2?')) return;
+      stats = {}; unlocked = { en: 2, ru: 2 };
+      save(); syncSelects(); newSession();
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+  }
+
+  init();
+})(window);

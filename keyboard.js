@@ -1,81 +1,81 @@
-/* keyboard.js — только рисование и подсветка клавиатуры.
-   Про очередь, статистику и сессию ничего не знает. */
-var Keyboard = (function () {
+/* keyboard.js — только отрисовка и подсветка клавиш.
+   Не знает ни про очередь, ни про статистику, ни про паузу. */
+(function (global) {
   'use strict';
 
-  var ROWS = [
-    ['Backquote','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal','Backspace'],
-    ['Tab','KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight'],
-    ['CapsLock','KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote','Enter'],
-    ['ShiftLeft','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash','ShiftRight'],
-    ['Space']
+  var LAYOUT = [
+    ['`','1','2','3','4','5','6','7','8','9','0','-','='],
+    ['q','w','e','r','t','y','u','i','o','p','[',']'],
+    ['a','s','d','f','g','h','j','k','l',';','\''],
+    ['z','x','c','v','b','n','m',',','.','/'],
+    [' ']
   ];
 
-  var EN = {
-    Backquote:'`', Digit1:'1', Digit2:'2', Digit3:'3', Digit4:'4', Digit5:'5',
-    Digit6:'6', Digit7:'7', Digit8:'8', Digit9:'9', Digit0:'0', Minus:'-', Equal:'=',
-    Backspace:'⌫', Tab:'Tab', CapsLock:'⇪', Enter:'↵',
-    KeyQ:'q', KeyW:'w', KeyE:'e', KeyR:'r', KeyT:'t', KeyY:'y', KeyU:'u', KeyI:'i',
-    KeyO:'o', KeyP:'p', BracketLeft:'[', BracketRight:']',
-    KeyA:'a', KeyS:'s', KeyD:'d', KeyF:'f', KeyG:'g', KeyH:'h', KeyJ:'j', KeyK:'k',
-    KeyL:'l', Semicolon:';', Quote:"'",
-    KeyZ:'z', KeyX:'x', KeyC:'c', KeyV:'v', KeyB:'b', KeyN:'n', KeyM:'m',
-    Comma:',', Period:'.', Slash:'/', ShiftLeft:'Shift', ShiftRight:'Shift', Space:''
+  var CODE = {
+    '`':'Backquote','-':'Minus','=':'Equal','[':'BracketLeft',']':'BracketRight',
+    ';':'Semicolon','\'':'Quote',',':'Comma','.':'Period','/':'Slash',' ':'Space'
   };
-
   var RU = {
-    Backquote:'ё', Digit1:'1', Digit2:'2', Digit3:'3', Digit4:'4', Digit5:'5',
-    Digit6:'6', Digit7:'7', Digit8:'8', Digit9:'9', Digit0:'0', Minus:'-', Equal:'=',
-    Backspace:'⌫', Tab:'Tab', CapsLock:'⇪', Enter:'↵',
-    KeyQ:'й', KeyW:'ц', KeyE:'у', KeyR:'к', KeyT:'е', KeyY:'н', KeyU:'г', KeyI:'ш',
-    KeyO:'щ', KeyP:'з', BracketLeft:'х', BracketRight:'ъ',
-    KeyA:'ф', KeyS:'ы', KeyD:'в', KeyF:'а', KeyG:'п', KeyH:'р', KeyJ:'о', KeyK:'л',
-    KeyL:'д', Semicolon:'ж', Quote:'э',
-    KeyZ:'я', KeyX:'ч', KeyC:'с', KeyV:'м', KeyB:'и', KeyN:'т', KeyM:'ь',
-    Comma:'б', Period:'ю', Slash:'/', ShiftLeft:'Shift', ShiftRight:'Shift', Space:''
+    '`':'ё','q':'й','w':'ц','e':'у','r':'к','t':'е','y':'н','u':'г','i':'ш','o':'щ','p':'з',
+    '[':'х',']':'ъ','a':'ф','s':'ы','d':'в','f':'а','g':'п','h':'р','j':'о','k':'л','l':'д',
+    ';':'ж','\'':'э','z':'я','x':'ч','c':'с','v':'м','b':'и','n':'т','m':'ь',',':'б','.':'ю','/':'.'
   };
+  var BUMP = { 'f':1, 'j':1 }; // подчёркнутые клавиши (а и о — те же физические клавиши)
 
-  var WIDTH = { Backspace:'w2', Tab:'w15', CapsLock:'w18', Enter:'w15',
-                ShiftLeft:'w18', ShiftRight:'w18' };
-  var HOME = { KeyF:1, KeyJ:1 }; // базовые клавиши — подчёркнуты (f/j и а/о)
+  var el = {};      // code -> элемент клавиши
+  var ruCode = {};  // русский символ -> code
+  var curRequired = null;
 
-  var keys = {};
-  var needEl = null, hitTimer = null;
-
-  function init() {
-    var kb = document.getElementById('keyboard');
-    kb.innerHTML = '';
-    ROWS.forEach(function (row) {
-      var r = document.createElement('div');
-      r.className = 'kb-row';
-      row.forEach(function (code) {
-        var d = document.createElement('div');
-        d.className = 'key' + (WIDTH[code] ? ' ' + WIDTH[code] : '') +
-                      (HOME[code] ? ' home' : '');
-        d.innerHTML = '<span class="en">' + (EN[code] || '') + '</span>' +
-                      '<span class="ru">' + (RU[code] || '') + '</span>';
-        r.appendChild(d);
-        keys[code] = d;
+  function buildMaps() {
+    LAYOUT.forEach(function (row) {
+      row.forEach(function (ch) {
+        var c = CODE[ch] || 'Key' + ch.toUpperCase();
+        CODE[ch] = c;
+        if (RU[ch]) ruCode[RU[ch]] = c;
       });
-      kb.appendChild(r);
     });
   }
 
-  /* Подсветить требуемую клавишу (зелёный фон) */
+  function codeOf(ch) {
+    return CODE[ch] || ruCode[ch] || null;
+  }
+
+  function isKnown(code) { return !!el[code]; }
+
+  function init(container) {
+    buildMaps();
+    LAYOUT.forEach(function (row) {
+      var r = document.createElement('div');
+      r.className = 'kb-row';
+      row.forEach(function (ch) {
+        var c = codeOf(ch);
+        var k = document.createElement('div');
+        k.className = 'kb-key' + (BUMP[ch] ? ' kb-bump' : '') + (ch === ' ' ? ' kb-space' : '');
+        k.dataset.code = c;
+        var lat = document.createElement('span'); lat.className = 'kb-lat';
+        lat.textContent = ch === ' ' ? '' : ch.toUpperCase();
+        var rus = document.createElement('span'); rus.className = 'kb-rus';
+        rus.textContent = RU[ch] || '';
+        k.appendChild(lat); k.appendChild(rus);
+        r.appendChild(k);
+        el[c] = k;
+      });
+      container.appendChild(r);
+    });
+  }
+
   function highlight(code) {
-    if (needEl) needEl.classList.remove('need');
-    needEl = keys[code] || null;
-    if (needEl) needEl.classList.add('need');
+    if (curRequired && el[curRequired]) el[curRequired].classList.remove('kb-required');
+    curRequired = (code && el[code]) ? code : null;
+    if (curRequired) el[curRequired].classList.add('kb-required');
   }
 
-  /* Коротко показать нажатую клавишу (синий текст) */
-  function flash(code) {
-    var el = keys[code];
-    if (!el) return;
-    el.classList.add('hit');
-    clearTimeout(hitTimer);
-    hitTimer = setTimeout(function () { el.classList.remove('hit'); }, 250);
+  function press(code) {
+    if (!el[code]) return;
+    var k = el[code];
+    k.classList.add('kb-pressed');
+    setTimeout(function () { k.classList.remove('kb-pressed'); }, 250);
   }
 
-  return { init: init, highlight: highlight, flash: flash };
-})();
+  global.Keyboard = { init: init, highlight: highlight, press: press, codeOf: codeOf, isKnown: isKnown };
+})(window);
