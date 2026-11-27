@@ -2,42 +2,44 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>KeyExam — тренажёр слепой печати</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyExam — адаптивный тренажёр слепой печати</title>
 <link rel="stylesheet" href="style.css">
-<script src="script.js" defer></script>
 </head>
 <body>
-<div id="menu">
-  <button id="startBtn">Старт / Пауза</button>
-  <select id="modeSel">
-    <option value="en">English</option>
-    <option value="ru">Русский</option>
-    <option value="mix">Смешанный</option>
+<div id="topbar">
+  <select id="modeSel" title="Режим набора">
+    <option value="EN">Латиница</option>
+    <option value="RU">Кириллица</option>
+    <option value="MIX">Смешанный</option>
   </select>
-  <label class="lvlLbl" id="lblEn">EN-ур. <select id="lvlEn"></select></label>
-  <label class="lvlLbl" id="lblRu">RU-ур. <select id="lvlRu"></select></label>
-  <button id="expBtn">Экспорт</button>
-  <button id="impBtn">Импорт</button>
+  <label class="lbl">Уровень:
+    <input id="levelInput" type="number" min="2" max="99" step="1" value="2"
+      title="Сколько символов уже освоено. 99 — все символы. Уровень задаёт стартовую точку на новом компьютере">
+  </label>
+  <span id="sessionInfo">Верно: 0 · Скорость: 0 зн/мин · Ошибки: 0%</span>
   <button id="resetBtn">Сброс статистики</button>
-</div>
-<div id="langInd">EN</div>
-
-<div id="red"><div id="leftRed"></div><div id="redRight"></div></div>
-<div id="statsLine">Нажмите любую клавишу, чтобы начать</div>
-<div id="notice"></div>
-
-<div class="bottom">
-  <div id="kb"></div>
-  <div id="imgWrap"><canvas id="imgCanvas"></canvas></div>
+  <span id="modeLabel">EN</span>
 </div>
 
-<div id="pauseBox" hidden>
-  <div class="pCard">
-    <h2>Пауза</h2>
-    <div id="pStats"></div>
-    <button id="resumeBtn">Продолжить</button>
-    <button id="newBtn">Новая сессия</button>
+<div id="typingArea">
+  <div id="red">
+    <div id="leftRed">Печатайте — набор идёт без пауз и «уроков»</div>
+    <div id="redRight"></div>
   </div>
+  <div id="toast"></div>
 </div>
+
+<div id="bottomArea">
+  <div id="kbWrap">
+    <div id="statsBlock"></div>
+    <div id="keyboard"></div>
+  </div>
+  <div id="picWrap"><canvas id="picCanvas"></canvas></div>
+</div>
+
+<script src="keyboard.js"></script>
+<script src="picture.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

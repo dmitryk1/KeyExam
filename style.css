@@ -1,144 +1,89 @@
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; margin: 0; }
 body {
-  margin: 0;
   background: #37466c;
+  font: 14px/1.3 arial, tahoma, verdana;
   color: #2b2b2b;
-  font: 84% arial, tahoma, verdana, sans-serif;
-  display: flex;
-  flex-direction: column;
+  display: flex; flex-direction: column;
   overflow: hidden;
 }
 
-#menu {
-  background: #20293f;
-  padding: 6px 10px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  color: #fff;
+/* ===== Верхняя панель ===== */
+#topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 12px; background: #2a3655; color: #fff;
   flex: 0 0 auto;
 }
-#menu select, #menu button { font-size: 1em; padding: 2px 8px; cursor: pointer; }
-#menu label.lvlLbl { display: flex; align-items: center; gap: 4px; }
+#topbar select, #topbar input { padding: 2px 6px; }
+#topbar input { width: 64px; }
+#sessionInfo { flex: 1; text-align: center; color: #ffe9a8; }
+#modeLabel { font-weight: bold; color: #9fd9ff; min-width: 34px; text-align: right; }
+#resetBtn { cursor: pointer; }
 
-#langInd {
-  position: fixed;
-  top: 44px;
-  right: 14px;
-  z-index: 50;
-  color: #fff;
-  font-weight: bold;
-  font-size: 1.15em;
-  background: rgba(0,0,0,.4);
-  padding: 3px 12px;
-  border-radius: 8px;
-  letter-spacing: 1px;
-}
-
+/* ===== Строка ввода ===== */
+#typingArea { padding: 10px 12px 4px; position: relative; flex: 0 0 auto; }
 #red {
-  flex: 0 0 auto;
-  font-size: 3.2em;
-  font-family: "Courier New", Courier, monospace;
-  overflow: hidden;
-  height: 1.15em;
-  margin: .5em .3em .2em;
-  background-color: #fff;
-  border: 6px solid #0054e3;
-  border-radius: 15px;
+  display: flex; height: 1.6em; overflow: hidden;
+  font: 2.6em "Courier New", Courier, monospace;
+  background: #fff; border: 6px solid #0054e3; border-radius: 15px;
 }
 #leftRed {
-  color: #c7c7c7;
-  background-color: #e3e6e9;
-  padding: 0 0 0 10px;
-  float: left;
-  width: 50%;
-  text-align: right;
+  flex: 1; text-align: right; color: #a9a9a9; background: #e3e6e9;
+  padding: 0 8px; white-space: pre; overflow: hidden;
 }
-#redRight { float: left; }
+#redRight { flex: 1; padding: 0 8px; white-space: pre; overflow: hidden; }
 
-#statsLine { color: #fff; margin: 0 1em .4em; flex: 0 0 auto; }
-#notice {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #ffe98a;
-  color: #333;
-  padding: 4px 14px;
-  border-radius: 8px;
-  font-weight: bold;
-  opacity: 0;
-  transition: opacity .4s;
-  pointer-events: none;
-  z-index: 60;
+#toast {
+  position: absolute; top: 2px; right: 16px;
+  background: #ffef9f; border: 1px solid #b90; border-radius: 6px;
+  padding: 4px 10px; font-size: 13px; display: none; z-index: 5;
 }
-#notice.show { opacity: 1; }
+#toast.show { display: block; }
 
-.bottom { flex: 1; display: flex; min-height: 0; padding: 0 4px 4px; }
-
-/* --- клавиатура --- */
-#kb {
-  flex: 0 0 540px;
-  max-width: 540px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+/* ===== Низ: клавиатура слева, картинка справа ===== */
+#bottomArea {
+  flex: 1; min-height: 0;
+  display: flex; gap: 10px;
+  padding: 6px 12px 12px;
 }
-.kbRow { flex: 1; display: flex; gap: 3px; }
-.kbKey {
-  flex: 1;
-  min-width: 0;
-  background: #d8d2b6;
-  border: 3px solid #4a4a4a;
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  font-weight: bold;
-  font-size: .95em;
+#kbWrap { width: 585px; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; }
+#statsBlock {
+  flex: 1; overflow: auto; min-height: 0;
+  display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start;
+  background: rgba(255,255,255,0.06); border-radius: 6px; padding: 6px;
+}
+.stat-cell {
+  width: 54px; background: #e9ecf2; border: 1px solid #98a2b5;
+  border-radius: 4px; text-align: center; padding: 2px 0;
+}
+.stat-cell b { font-size: 15px; display: block; }
+.stat-cell span { font-size: 10px; display: block; color: #456; }
+.stat-cell.bad { background: #ffd9d9; border-color: #c66; }
+#keyboard { margin-top: auto; }
+
+.kb-row { display: flex; gap: 2px; margin-bottom: 2px; }
+.key {
+  width: 36px; height: 34px;
+  background: #ded9c3;               /* жёлто-серый пластик */
+  border: 3px solid #8a8672;         /* жирная окантовка */
+  border-radius: 5px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
   line-height: 1;
-  color: #222;
-  user-select: none;
-  overflow: hidden;
 }
-.kbKey.wide { flex: 2.2; }
-.kbKey .kRu { font-size: .72em; color: #556; }
-.kbKey.need { background: #37b34a; }
-.kbKey.need .kRu { color: #0d3d17; }
-.kbKey.pressed { color: #1428d8; }
-.kbKey.pressed .kRu { color: #1428d8; }
-.kbKey.bump .kEn, .kbKey.bump .kRu { text-decoration: underline; }
+.key .en { font-size: 11px; color: #222; }
+.key .ru { font-size: 11px; color: #555; }
+.key.need { background: #2e9e44; }          /* требуемая — зелёный фон */
+.key.need span { color: #fff; }
+.key.hit span { color: #1f6fd0; }           /* нажатая — синий текст */
+.key.home { box-shadow: inset 0 -5px 0 rgba(60,60,60,0.5); } /* f/j и а/о */
+.key.w2  { width: 74px; }
+.key.w15 { width: 56px; }
+.key.w18 { width: 70px; }
+.key.space { width: 200px; }
 
-/* --- картинка --- */
-#imgWrap {
-  flex: 1;
-  position: relative;
-  background: #000;
-  border: 3px solid #4a4a4a;
-  border-radius: 6px;
-  overflow: hidden;
-  margin-left: 10px;
+#picWrap {
+  flex: 1; min-width: 0; position: relative;
+  background: #111; border-radius: 6px; overflow: hidden;
 }
-#imgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-/* --- пауза --- */
-#pauseBox {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-}
-.pCard {
-  background: #fff;
-  border-radius: 12px;
-  padding: 24px 36px;
-  text-align: center;
-  box-shadow: 0 6px 30px rgba(0,0,0,.5);
-}
-.pCard h2 { margin-top: 0; }
-.pCard button { margin: 6px; padding: 6px 16px; cursor: pointer; }
+#picCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
