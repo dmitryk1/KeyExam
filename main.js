@@ -309,8 +309,8 @@
     });
     lvEn.addEventListener('change', function () { setLevel('en', lvEn.value); lvEn.blur(); });
     lvRu.addEventListener('change', function () { setLevel('ru', lvRu.value); lvRu.blur(); });
-    $('btnNew').addEventListener('click', function (e) { newSession(); e.target.blur(); });
-    $('btnReset').addEventListener('click', function (e) { resetStats(); e.target.blur(); });
+	$('newSess').addEventListener('click', function (e) { newSession(); e.target.blur(); });
+	$('resetStats').addEventListener('click', function (e) { resetStats(); e.target.blur(); });
 
     Keyboard.init($('kbd'));
     Picture.init($('picCanvas'));
