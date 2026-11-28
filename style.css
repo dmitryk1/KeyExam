@@ -25,13 +25,16 @@ body {
 #red {
   font-size: 2.4em; font-family: "Courier New", Courier, monospace;
   background: #fff; border: 6px solid #0054e3; border-radius: 15px;
-  overflow: hidden; height: 1.15em; display: flex;
+  overflow: hidden; height: 1.45em; display: flex;
 }
-#leftRed {
-  width: 50%; text-align: right; color: #b7b7b7; background: #e3e6e9;
-  padding: 0 6px; white-space: pre; overflow: hidden;
+/* левая половина строки больше не используется: набранный текст
+   идёт за квадратиком текущего символа */
+#leftRed { display: none; }
+#redRight {
+  flex: 1; white-space: pre; overflow: hidden;
+  padding: 0 6px; line-height: 1.45;
 }
-#redRight { white-space: pre; padding: 0 6px; overflow: hidden; }
+.typedTail { color: #9a9a9a; }
 #barSt { height: 4px; background: #f69; width: 0%; transition: width .15s; }
 #resultLine { color: #fff; padding: 4px 2px 6px; font-size: 1.05em; }
 
@@ -58,25 +61,20 @@ body {
   font-size: 11px; line-height: 1; color: #222;
 }
 .kb-key .kb-rus { color: #777; font-size: 10px; }
-.kb-bump { text-decoration: underline; font-weight: bold; }
+.kb-bump { text-decoration: underline; }
+.kb-bump .kb-lat, .kb-bump .kb-rus { font-weight: 900; }
 .kb-required { background: #3c6; border-color: #183; }
-.kb-pressed { color: #00c; }
+.kb-pressed {
+  background: #3f7fd4; color: #fff;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.45);
+}
+.kb-pressed .kb-rus { color: #e8e8ff; }
 .kb-space { width: 220px; }
 #picArea { flex: 1; min-width: 0; position: relative; }
 #picCanvas {
   width: 100%; height: 100%; display: block;
   border: 2px solid #223; border-radius: 8px; background: #111;
 }
-/* а и о (f и j): жирнее и заметнее */
-.kb-bump .kb-lat, .kb-bump .kb-rus { font-weight: 900; }
-
-/* нажатая клавиша: синяя заливка, а не только цвет текста */
-.kb-pressed {
-  background: #3f7fd4; color: #fff;
-  box-shadow: inset 0 2px 5px rgba(0,0,0,.45);
-}
-.kb-pressed .kb-rus { color: #e8e8ff; }
-
 /* текущий символ в строке — чёрная рамка */
 .curChar {
   display: inline-block;
@@ -85,12 +83,5 @@ body {
   background: #fff;
   box-sizing: border-box;
   line-height: 1.1;
-}
-
-/* строка чуть выше, чтобы рамка не обрезалась; рамка ошибки */
-#red { height: 1.45em; }
-#red.err { border-color: #d33; }
-#leftRed, #redRight {
-  box-sizing: border-box; height: 100%;
-  display: flex; align-items: center;
+  vertical-align: middle;
 }

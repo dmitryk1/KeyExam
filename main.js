@@ -148,10 +148,16 @@
   }
 
   // ===== Отрисовка =====
+
   function renderLine() {
-    if (!started && typedTail === '') elLeft.textContent = HINT;
-    else elLeft.textContent = typedTail.slice(-KEEP_TYPED);
+    // Набранные символы идут прямо за квадратиком текущего символа
     elRight.innerHTML = '';
+    if (started || typedTail) {
+      var t = document.createElement('span');
+      t.className = 'typedTail';
+      t.textContent = typedTail.slice(-KEEP_TYPED);
+      elRight.appendChild(t);
+    }
     var cur = queue[0] || '';
     var span = document.createElement('span');
     span.className = 'curChar';
@@ -186,6 +192,7 @@
   }
 
   function renderResult() {
+    if (!started && typedCount === 0) { elResult.textContent = HINT; return; }
     var speed = usedTime > 0 ? Math.round(hits * 60000 / usedTime) : 0;
     var total = hits + errs;
     var pct = total ? (errs * 100 / total).toFixed(1) : '0.0';
