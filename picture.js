@@ -19,13 +19,15 @@
   var cols = 2, rows = 2;
   var fullWait = 0;
   var fracSaved = 0;              // доля открытых на момент смены сетки
+  var picRect = null; // {x,y,w,h} — область картинки на холсте (при «вписывании»)
 
   function pad(n) { var s = String(n); while (s.length < 3) s = '0' + s; return s; }
   function openedCount() { var n = 0, t = cols * rows; for (var i = 0; i < t; i++) if (opened[i]) n++; return n; }
 
   function computeGrid() {
-    var w = Math.max(10, canvas.clientWidth), h = Math.max(10, canvas.clientHeight);
-    cols = Math.max(2, Math.round(Math.sqrt(density * w / h)));
+    var r = picRect || { x: 0, y: 0,
+      w: Math.max(10, canvas.clientWidth), h: Math.max(10, canvas.clientHeight) };
+    cols = Math.max(2, Math.round(Math.sqrt(density * r.w / r.h)));
     rows = Math.max(2, Math.round(density / cols) + 1);
     return cols * rows;
   }
@@ -58,23 +60,28 @@
     if (canvas.height !== h) canvas.height = h;
     ctx.clearRect(0, 0, w, h);
     if (img) {
-      var s = Math.max(w / img.width, h / img.height);
-      var dw = img.width * s, dh = img.height * s;
-      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      var s = Math.min(w / img.width, h / img.height);
+      var dw = Math.round(img.width * s), dh = Math.round(img.height * s);
+      var dx = Math.round((w - dw) / 2), dy = Math.round((h - dh) / 2);
+      picRect = { x: dx, y: dy, w: dw, h: dh };
+      ctx.drawImage(img, dx, dy, dw, dh);
     } else {
+      picRect = null;
       ctx.drawImage(makeGenerated(w, h), 0, 0, w, h);
     }
-    // Обложка: квадраты рисуются всегда, кроме случая «всё открыто»
+    // Обложка: квадраты только в пределах самой картинки
     var total = cols * rows;
     if (openedCount() >= total) return;
-    var cw = w / cols, ch = h / rows;
+    var rect = picRect || { x: 0, y: 0, w: w, h: h };
+    var cw = rect.w / cols, ch = rect.h / rows;
     ctx.fillStyle = '#1d1d1d';
     for (var r = 0; r < rows; r++)
       for (var c = 0; c < cols; c++) {
         var i = r * cols + c;
         if (opened[i]) continue;
-        ctx.fillRect(c * cw + 1, r * ch + 1, cw - 2, ch - 2);
+        ctx.fillRect(rect.x + c * cw + 1, rect.y + r * ch + 1, cw - 2, ch - 2);
       }
+
   }
 
   // Смена сетки: сетка пересчитывается, открытая доля сохраняется пропорционально
@@ -100,6 +107,7 @@
     while (next === imgIndex) next = Math.floor(Math.random() * 999) + 1;
     imgIndex = next;
     img = null;
+    picRect = null;
     opened = {};
     fullWait = 0;
     computeGrid();   // плотность (уровень сложности) сохраняется

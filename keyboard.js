@@ -19,15 +19,16 @@
   var ROW0_W = 13 * PITCH - 4;    // ширина цифрового ряда
   var ROW_OFFSET = [
     0,
-    PITCH * 1.5,                       // Й-ряд: +1 клавиша
-    PITCH * 2,                   // Ф-ряд: ещё +1
-    PITCH * 2.5,                   // Я-ряд: ещё +1
+    PITCH * 1.5,                        // Й-ряд: +1 клавиша
+    PITCH * 2,                          // Ф-ряд: ещё +1
+    PITCH * 2.5,                        // Я-ряд: ещё +1
     Math.round((ROW0_W - SPACE_W) / 2)  // пробел по центру
   ];
 
   var CODE = {
     '`':'Backquote','-':'Minus','=':'Equal','[':'BracketLeft',']':'BracketRight',
-    ';':'Semicolon','\'':'Quote',',':'Comma','.':'Period','/':'Slash',' ':'Space'
+    ';':'Semicolon','\'':'Quote',',':'Comma','.':'Period','/':'Slash',' ':'Space',
+    '\\':'Backslash'
   };
   var RU = {
     '`':'ё','q':'й','w':'ц','e':'у','r':'к','t':'е','y':'н','u':'г','i':'ш','o':'щ','p':'з',
@@ -50,10 +51,7 @@
     });
   }
 
-  function codeOf(ch) {
-    return CODE[ch] || ruCode[ch] || null;
-  }
-
+  function codeOf(ch) { return CODE[ch] || ruCode[ch] || null; }
   function isKnown(code) { return !!el[code]; }
 
   function init(container) {
@@ -70,7 +68,7 @@
         var lat = document.createElement('span'); lat.className = 'kb-lat';
         lat.textContent = ch === ' ' ? '' : ch.toUpperCase();
         var rus = document.createElement('span'); rus.className = 'kb-rus';
-        rus.textContent = RU[ch] || '';
+        rus.textContent = RU[ch] ? RU[ch].toUpperCase() : '';
         k.appendChild(lat); k.appendChild(rus);
         r.appendChild(k);
         el[c] = k;
