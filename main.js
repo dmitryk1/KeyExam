@@ -13,7 +13,7 @@
   var BUFFER_TARGET = 60; // длина буфера очереди (на экране видно ~40)
   var SPACE_P = 0.18;     // вероятность пробела после символа
   var MAX_RUN = 2;        // не более двух одинаковых подряд (пробел — один)
-  var KEEP_TYPED = 12;    // сколько символов показывать слева
+  var KEEP_TYPED = 12;    // сколько набранных символов показывать за текущим
   var BAR_LEN = 400;      // «длина» бегущего прогресс-бара
 
   var LEVELS = {
@@ -39,6 +39,7 @@
   function $(id) { return document.getElementById(id); }
   function flatOf(lang) { return [].concat.apply([], LEVELS[lang]); }
   function langOf(ch) { return /[\u0400-\u04FF]/.test(ch) ? 'ru' : 'en'; }
+  function clsOf(ch) { return (ch === ' ') ? 'sp' : (langOf(ch) === 'ru' ? 'ch-ru' : 'ch-en'); }
 
   // ===== Хранение =====
   function loadState() {
@@ -148,9 +149,9 @@
   }
 
   // ===== Отрисовка =====
-
   function renderLine() {
-    // Набранные символы идут прямо за квадратиком текущего символа
+    // Набранный текст идёт сразу за квадратиком текущего символа,
+    // уезжая влево по мере набора (окно KEEP_TYPED).
     elRight.innerHTML = '';
     if (started || typedTail) {
       var t = document.createElement('span');
@@ -160,10 +161,18 @@
     }
     var cur = queue[0] || '';
     var span = document.createElement('span');
-    span.className = 'curChar';
+    span.className = 'curChar ' + clsOf(cur);
     span.textContent = (cur === ' ') ? '\u00A0' : cur;
     elRight.appendChild(span);
-    elRight.appendChild(document.createTextNode(queue.slice(1, 41).join('')));
+    // Будущие символы тоже в спанах: в смешанном режиме латиница и
+    // кириллица различаются фоном прямо в строке.
+    var limit = Math.min(queue.length, 41);
+    for (var i = 1; i < limit; i++) {
+      var s2 = document.createElement('span');
+      s2.className = clsOf(queue[i]);
+      s2.textContent = (queue[i] === ' ') ? '\u00A0' : queue[i];
+      elRight.appendChild(s2);
+    }
     Keyboard.highlight(Keyboard.codeOf(cur));
     renderTag();
   }
@@ -182,7 +191,7 @@
       var total = st.h + st.e;
       var pct = total ? Math.round(st.e * 100 / total) : 0;
       var t = document.createElement('span');
-      t.className = 'tile' + (total >= 10 && pct > 10 ? ' bad' : '');
+      t.className = 'tile' + (total >= 10 && pct > 10 ? ' bad' : '') + ' ' + clsOf(ch);
       var b = document.createElement('b');
       b.textContent = ch === ' ' ? '\u2423' : ch;
       t.appendChild(b);
@@ -300,24 +309,28 @@
   }
 
   // ===== Инициализация =====
+  function applyModeClass() { document.body.dataset.mode = mode; }
+
   function init() {
     elLeft = $('leftRed'); elRight = $('redRight'); elBar = $('barSt');
     elResult = $('resultLine'); elStats = $('statsPanel'); elLangTag = $('langTag');
     modeSel = $('modeSel'); lvEn = $('lvEn'); lvRu = $('lvRu');
 
     loadState();
+    applyModeClass();
     fillSelects();
     modeSel.value = mode;
     syncSelects();
 
     modeSel.addEventListener('change', function () {
       mode = modeSel.value; nextUnlockLang = 'en';
+      applyModeClass();
       rebuildQueue(); save(); refreshAll(); modeSel.blur();
     });
     lvEn.addEventListener('change', function () { setLevel('en', lvEn.value); lvEn.blur(); });
     lvRu.addEventListener('change', function () { setLevel('ru', lvRu.value); lvRu.blur(); });
-	$('newSess').addEventListener('click', function (e) { newSession(); e.target.blur(); });
-	$('resetStats').addEventListener('click', function (e) { resetStats(); e.target.blur(); });
+    $('newSess').addEventListener('click', function (e) { newSession(); e.target.blur(); });
+    $('resetStats').addEventListener('click', function (e) { resetStats(); e.target.blur(); });
 
     Keyboard.init($('kbd'));
     Picture.init($('picCanvas'));
