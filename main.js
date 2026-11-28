@@ -7,8 +7,11 @@
   var IDLE_GAP = 10;      // сек: пауза длиннее не идёт в скорость, первый ввод не учитывается
   var HIST_LEN = 200;     // личная история символа: последние N появлений
   var HIST_MIN = 5;       // короче — символ вообще не анализируется
-  var NEW_SPAN = 10;      // «молодой» символ: столько раз подряд без ошибок — освоен
-  var UNLOCK_ERR = 0.03;  // доля ошибок, ниже которой символ освоен
+  var LIMIT_EARLY = 0.30; // 1–2 открытые пары: допускается до 30% ошибок
+  var LIMIT_MID   = 0.20; // 3-я пара: 20%
+  var LIMIT_MID2  = 0.15; // 4-я пара: 15%
+  var LIMIT_LAST  = 14;   // к 14-й паре порог плавно достигает финального
+  var LIMIT_FINAL = 0.03; // финальный порог: 3%
   var CHECK_EVERY = 10;   // проверка ввода новой пары — каждые N вводов
   var INJECT_MIN = 3, INJECT_MAX = 5; // вхождений нового символа в очередь
   var BUFFER_TARGET = 60; // длина буфера очереди (на экране видно ~40)
@@ -156,6 +159,17 @@ var WORDS = {
     }
   }
 
+  // Допустимая доля ошибок зависит от того, сколько пар уже открыто:
+  // первые пары прощают 30%, дальше 20%, 15%, затем плавный спуск к 3%.
+  function errLimit(lang) {
+    var p = unlocked[lang] / 2;              // сколько пар уже открыто
+    if (p <= 2) return LIMIT_EARLY;
+    if (p <= 3) return LIMIT_MID;
+    if (p <= 4) return LIMIT_MID2;
+    if (p >= LIMIT_LAST) return LIMIT_FINAL;
+    return LIMIT_MID2 - (p - 4) * (LIMIT_MID2 - LIMIT_FINAL) / (LIMIT_LAST - 4);
+  }
+
   // ===== Освоенность =====
   // Молодой символ (не больше NEW_SPAN вводов): NEW_SPAN подряд без ошибок.
   // Старый символ (больше NEW_SPAN): доля ошибок в последних HIST_LEN
@@ -163,17 +177,9 @@ var WORDS = {
   function mastered(ch) {
     var st = stats[ch];
     if (!st || !st.hist || st.hist.length < HIST_MIN) return false;
-    var total = st.h + st.e;
-    var i;
-    if (total <= NEW_SPAN) {
-      if (st.hist.length < NEW_SPAN) return false;
-      for (i = st.hist.length - NEW_SPAN; i < st.hist.length; i++)
-        if (!st.hist[i]) return false;
-      return true;
-    }
     var err = 0;
-    for (i = 0; i < st.hist.length; i++) if (!st.hist[i]) err++;
-    return err <= UNLOCK_ERR * st.hist.length;
+    for (var i = 0; i < st.hist.length; i++) if (!st.hist[i]) err++;
+    return err <= errLimit(langOf(ch)) * st.hist.length;
   }
 
   function unlockPair(lang) {
@@ -253,21 +259,37 @@ var WORDS = {
     else elLangTag.textContent = langOf(ch) === 'ru' ? 'MIX \u00B7 RU' : 'MIX \u00B7 EN';
   }
 
+  function makeTile(ch) {
+    var st = stats[ch] || { h: 0, e: 0 };
+    var total = st.h + st.e;
+    var pct = total ? Math.round(st.e * 100 / total) : 0;
+    var t = document.createElement('span');
+    t.className = 'tile ' + (langOf(ch) === 'ru' ? 'tile-ru' : 'tile-en') +
+                  (total >= 10 && pct > 10 ? ' bad' : '');
+    var b = document.createElement('b');
+    b.textContent = ch === ' ' ? '\u2423' : ch;
+    t.appendChild(b);
+    t.appendChild(document.createTextNode(total + ' \u00B7 ' + pct + '%'));
+    return t;
+  }
+
+  // Пары сверху вниз, по 12 пар в столбце, новые столбцы добавляются вправо.
   function renderStats() {
     elStats.innerHTML = '';
-    poolOf().forEach(function (ch) {
-      var st = stats[ch] || { h: 0, e: 0 };
-      var total = st.h + st.e;
-      var pct = total ? Math.round(st.e * 100 / total) : 0;
-      var t = document.createElement('span');
-      t.className = 'tile ' + (langOf(ch) === 'ru' ? 'tile-ru' : 'tile-en') +
-                    (total >= 10 && pct > 10 ? ' bad' : '');
-      var b = document.createElement('b');
-      b.textContent = ch === ' ' ? '\u2423' : ch;
-      t.appendChild(b);
-      t.appendChild(document.createTextNode(total + ' \u00B7 ' + pct + '%'));
-      elStats.appendChild(t);
-    });
+    var pool = poolOf();
+    var ROWS = 12; // строк-пар в одном столбце
+    for (var i = 0; i < pool.length; i += 2 * ROWS) {
+      var col = document.createElement('div');
+      col.className = 'statsColGroup';
+      for (var j = i; j < Math.min(pool.length, i + 2 * ROWS); j += 2) {
+        var row = document.createElement('div');
+        row.className = 'statsPairRow';
+        for (var k = j; k < Math.min(pool.length, j + 2); k++)
+          row.appendChild(makeTile(pool[k]));
+        col.appendChild(row);
+      }
+      elStats.appendChild(col);
+    }
   }
 
   function renderResult() {
@@ -299,6 +321,7 @@ var WORDS = {
         code === 'Enter' || code === 'CapsLock' || code === 'ShiftLeft' || code === 'ShiftRight') return;
     if (code === 'Space') e.preventDefault();
     if (!Keyboard.isKnown(code)) return;
+    if (Picture.isViewing()) return;
 
     var now = Date.now();
     var discard = false;

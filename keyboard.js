@@ -25,6 +25,28 @@
     Math.round((ROW0_W - SPACE_W) / 2)  // пробел по центру
   ];
 
+  // Палец каждой клавиши: 0 мизинец, 1 безымянный, 2 средний, 3 указательный,
+  // 4 большой (только пробел). Левая и правая рука — одинаковые классы.
+  var FINGER = [
+    [0,0,1,2,3,3,3,3,2,1,0,0,0],
+    [0,1,2,3,3,3,3,2,1,0,0,0],
+    [0,1,2,3,3,3,3,2,1,0,0],
+    [0,1,2,3,3,3,3,2,1,0],
+    [4]
+  ];
+
+  // После клавиши с этим индексом ставится черта между пальцами.
+  var FINGER_DIV = [
+    [1,2,3,5,7,8,9],
+    [0,1,2,4,6,7,8],
+    [0,1,2,4,6,7,8],
+    [0,1,2,4,6,7,8],
+    []
+  ];
+
+  // Последняя клавиша левой руки — на этом месте усиленная черта между руками
+  var HAND_BOUNDARY = [5,4,4,4,0];
+
   var CODE = {
     '`':'Backquote','-':'Minus','=':'Equal','[':'BracketLeft',']':'BracketRight',
     ';':'Semicolon','\'':'Quote',',':'Comma','.':'Period','/':'Slash',' ':'Space',
@@ -60,18 +82,24 @@
       var r = document.createElement('div');
       r.className = 'kb-row';
       r.style.marginLeft = ROW_OFFSET[ri] + 'px';
-      row.forEach(function (ch) {
+      row.forEach(function (ch, ci) {
         var c = codeOf(ch);
         var k = document.createElement('div');
-        k.className = 'kb-key' + (BUMP[ch] ? ' kb-bump' : '') + (ch === ' ' ? ' kb-space' : '');
+        k.className = 'kb-key kb-f' + FINGER[ri][ci] +
+                      (BUMP[ch] ? ' kb-bump' : '') + (ch === ' ' ? ' kb-space' : '');
         k.dataset.code = c;
         var lat = document.createElement('span'); lat.className = 'kb-lat';
         lat.textContent = ch === ' ' ? '' : ch.toUpperCase();
         var rus = document.createElement('span'); rus.className = 'kb-rus';
-        rus.textContent = RU[ch] ? RU[ch].toUpperCase() : '';
+        rus.textContent = RU[ch] || '';
         k.appendChild(lat); k.appendChild(rus);
         r.appendChild(k);
         el[c] = k;
+        if (FINGER_DIV[ri].indexOf(ci) >= 0) {
+          var d = document.createElement('div');
+          d.className = 'kb-split' + (ci === HAND_BOUNDARY[ri] ? ' kb-hand' : '');
+          r.appendChild(d);
+        }
       });
       container.appendChild(r);
     });

@@ -55,9 +55,12 @@ body {
 #bottom { flex: 1; display: flex; min-height: 0; padding: 0 12px 12px; gap: 12px; }
 #leftCol { width: 640px; flex: 0 0 auto; display: flex; flex-direction: column; }
 #statsPanel {
-  display: flex; flex-wrap: wrap; gap: 4px;
-  margin-bottom: 8px; max-height: 110px; overflow: auto;
+  display: flex; align-items: flex-start; gap: 10px;
+  margin-bottom: 8px; overflow: hidden;
 }
+.statsColGroup { display: flex; flex-direction: column; gap: 4px; }
+.statsPairRow { display: flex; gap: 4px; }
+
 .tile {
   border: 1px solid #889; border-radius: 6px;
   padding: 2px 7px; font-size: 12px; line-height: 1.3;
@@ -90,8 +93,16 @@ body {
 /* затемнение «чужого» алфавита по режиму */
 body[data-mode="en"] .kb-rus { color: #999; }
 body[data-mode="ru"] .kb-lat { color: #999; }
-.kb-bump { text-decoration: underline; }
+.kb-bump { text-decoration: underline; border-color: #000;}
 .kb-bump .kb-lat, .kb-bump .kb-rus { font-weight: 900; }
+
+/* зоны пальцев: мизинец темнее, указательный светлее */
+.kb-f0 { background: #c2b9a2; }
+.kb-f1 { background: #cbc3ae; }
+.kb-f2 { background: #d4cdb9; }
+.kb-f3 { background: #dcd6c6; }
+.kb-f4 { background: #cfc9b8; }
+
 .kb-required { background: #3c6; border-color: #183; }
 .kb-pressed {
   background: #3f7fd4; color: #fff;
@@ -99,8 +110,48 @@ body[data-mode="ru"] .kb-lat { color: #999; }
 }
 .kb-pressed .kb-rus { color: #e8e8ff; }
 .kb-space { width: 220px; }
+/* черты: тонкие между пальцами одной руки, усиленная — между руками */
+.kb-split {
+  width: 2px; align-self: stretch;
+  margin: 0 2px 4px;
+  border-radius: 2px;
+  background: rgba(255,255,255,.45);
+}
+.kb-split.kb-hand {
+  width: 4px; margin: 0 4px 4px;
+  background: rgba(255,255,255,.9);
+}
+/* опционально: клавиши G и H — «домашние соседи» указательных пальцев */
+.kb-key[data-code="KeyG"], .kb-key[data-code="KeyH"] {
+  background: #ded8c4;
+}
+
+
 #picArea { flex: 1; min-width: 0; position: relative; }
 #picCanvas {
   width: 100%; height: 100%; display: block;
   border: 2px solid #223; border-radius: 8px; background: #111;
+}
+/* кнопки истории картинок — над картинкой слева */
+#picHistBar {
+  position: absolute; top: 8px; left: 8px;
+  display: flex; gap: 6px; z-index: 5;
+}
+.picHistBtn {
+  font: 12px/1 arial, tahoma, verdana; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid #556; background: rgba(255,255,255,.85);
+  cursor: pointer;
+}
+.picHistBtn:hover { background: #fff; }
+
+/* просмотр на весь экран */
+.picViewer {
+  position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+  z-index: 100; background: #000; cursor: pointer;
+}
+.picViewer canvas { display: block; }
+.picViewerClose {
+  position: absolute; top: 10px; right: 16px;
+  color: #fff; font: 15px arial, tahoma, verdana; opacity: .75;
+  text-shadow: 0 0 6px #000; pointer-events: none;
 }

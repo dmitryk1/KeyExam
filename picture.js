@@ -1,5 +1,4 @@
-/* picture.js — бонусная картинка и сетка тёмных квадратов.
-   Знает только про себя: сетку, открытие ячеек, уплотнение, смену картинки. */
+/* picture.js — бонусная картинка, сетка квадратов и история картинок. */
 (function (global) {
   'use strict';
 
@@ -9,6 +8,7 @@
   var STEP_CYCLE = [10, 15, 18];   // прирост каждые 3 ошибки
   var ERR_PER_TIGHTEN = 3;
   var FULL_WAIT = 5;       // нажатий (любых) до смены картинки после полного открытия
+  var HIST_MAX = 2;        // сколько предыдущих картинок помнить
 
   var canvas = null, ctx = null;
   var img = null;                 // Image или canvas-заглушка
@@ -19,11 +19,18 @@
   var cols = 2, rows = 2;
   var fullWait = 0;
   var fracSaved = 0;              // доля открытых на момент смены сетки
-  var picRect = null; // {x,y,w,h} — область картинки на холсте (при «вписывании»)
+  var picRect = null;             // {x,y,w,h} — область картинки на холсте
+  var gen = null;                 // кэш встроенной заглушки
+  var history = [];               // [{label, draw(g,w,h)}]
+  var histBar = null;             // полоска кнопок над картинкой
+  var viewer = null;              // окно просмотра
+  var viewerFit = null, viewerEsc = null;
+  var viewing = false;
 
   function pad(n) { var s = String(n); while (s.length < 3) s = '0' + s; return s; }
   function openedCount() { var n = 0, t = cols * rows; for (var i = 0; i < t; i++) if (opened[i]) n++; return n; }
 
+  // Сетка считается по площади картинки, а не всего холста
   function computeGrid() {
     var r = picRect || { x: 0, y: 0,
       w: Math.max(10, canvas.clientWidth), h: Math.max(10, canvas.clientHeight) };
@@ -67,9 +74,10 @@
       ctx.drawImage(img, dx, dy, dw, dh);
     } else {
       picRect = null;
-      ctx.drawImage(makeGenerated(w, h), 0, 0, w, h);
+      if (!gen) gen = makeGenerated(w, h);
+      ctx.drawImage(gen, 0, 0, w, h);
     }
-    // Обложка: квадраты только в пределах самой картинки
+    // Квадраты — только в пределах самой картинки
     var total = cols * rows;
     if (openedCount() >= total) return;
     var rect = picRect || { x: 0, y: 0, w: w, h: h };
@@ -81,10 +89,9 @@
         if (opened[i]) continue;
         ctx.fillRect(rect.x + c * cw + 1, rect.y + r * ch + 1, cw - 2, ch - 2);
       }
-
   }
 
-  // Смена сетки: сетка пересчитывается, открытая доля сохраняется пропорционально
+  // Смена сетки: открытая доля сохраняется пропорционально
   function regrid(keepFrac) {
     var oldTotal = cols * rows;
     var oldCount = openedCount();
@@ -102,7 +109,70 @@
     draw();
   }
 
+  // Запоминаем текущую (уже полностью открытую) картинку
+  function pushHistory() {
+    if (!img) return;
+    var src = img, label = pad(imgIndex);
+    history.unshift({ label: label, draw: function (g, w, h) {
+      var s = Math.min(w / src.width, h / src.height);
+      var dw = Math.round(src.width * s), dh = Math.round(src.height * s);
+      g.drawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    } });
+    if (history.length > HIST_MAX) history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    if (!histBar) return;
+    histBar.innerHTML = '';
+    histBar.style.display = history.length ? 'flex' : 'none';
+    history.forEach(function (e) {
+      var b = document.createElement('button');
+      b.className = 'picHistBtn';
+      b.textContent = '\u2116' + e.label;
+      b.addEventListener('click', function () { openViewer(e); b.blur(); });
+      histBar.appendChild(b);
+    });
+  }
+
+  // Просмотр на весь экран: клик или Esc закрывает
+  function closeViewer() {
+    if (!viewer) return;
+    if (viewerFit) window.removeEventListener('resize', viewerFit);
+    if (viewerEsc) document.removeEventListener('keydown', viewerEsc);
+    document.body.removeChild(viewer);
+    viewer = null; viewerFit = null; viewerEsc = null; viewing = false;
+  }
+
+  function openViewer(entry) {
+    closeViewer();
+    viewer = document.createElement('div');
+    viewer.className = 'picViewer';
+    var c = document.createElement('canvas');
+    viewer.appendChild(c);
+    var close = document.createElement('div');
+    close.className = 'picViewerClose';
+    close.textContent = '\u00D7  закрыть — клик или Esc';
+    viewer.appendChild(close);
+    document.body.appendChild(viewer);
+    viewerFit = function () {
+      var w = window.innerWidth, h = window.innerHeight;
+      c.width = w; c.height = h;
+      var g = c.getContext('2d');
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, w, h);
+      entry.draw(g, w, h);
+    };
+    window.addEventListener('resize', viewerFit);
+    viewerFit();
+    viewerEsc = function (e) { if (e.key === 'Escape') closeViewer(); };
+    document.addEventListener('keydown', viewerEsc);
+    viewer.addEventListener('click', closeViewer);
+    viewing = true;
+  }
+
   function loadNext() {
+    pushHistory();               // текущая картинка уходит в историю ДО смены
     var next = imgIndex;
     while (next === imgIndex) next = Math.floor(Math.random() * 999) + 1;
     imgIndex = next;
@@ -111,7 +181,7 @@
     opened = {};
     fullWait = 0;
     computeGrid();   // плотность (уровень сложности) сохраняется
-    draw();          // сразу полностью закрыта — до завершения загрузки
+    draw();          // сразу закрыта — до завершения загрузки
     var im = new Image();
     im.onload = function () { img = im; draw(); };
     im.onerror = function () { img = makeGenerated(Math.max(64, canvas.clientWidth), Math.max(64, canvas.clientHeight)); draw(); };
@@ -153,8 +223,13 @@
     canvas = element;
     ctx = canvas.getContext('2d');
     window.addEventListener('resize', resize);
+    histBar = document.createElement('div');
+    histBar.id = 'picHistBar';
+    histBar.style.display = 'none';
+    canvas.parentNode.appendChild(histBar);
     loadNext();
   }
 
-  global.Picture = { init: init, registerPress: registerPress, resize: resize };
+  global.Picture = { init: init, registerPress: registerPress, resize: resize,
+    isViewing: function () { return viewing; } };
 })(window);
