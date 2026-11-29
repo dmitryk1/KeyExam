@@ -162,8 +162,8 @@ body[data-mode="ru"] .kb-lat { color: #999; }
 .wordTr {
   position: absolute; left: 0; bottom: 100%;
   white-space: nowrap;
-  font-size: .5em; line-height: 1.15;
-  color: #ffe08a;
-  text-shadow: 0 1px 3px rgba(0,0,0,.7);
+  font-size: .62em; line-height: 1.15;
+  color: #9a5200;
+  text-shadow: 0 1px 2px rgba(255,255,255,.8);
   z-index: 2; pointer-events: none;
 }

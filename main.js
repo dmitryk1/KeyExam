@@ -110,12 +110,13 @@
 
   function pushWord(entry) {
     var w = entry[0], tr = entry[1];
+    if (queue.length && queue[queue.length - 1] !== ' ') queue.push(' ');
     wordAnns.push({ start: queue.length, len: w.length, tr: tr });
     for (var i = 0; i < w.length; i++) queue.push(w[i]);
     queue.push(' ');
-    // следующее слово — только когда место под этот перевод освободится
     wordGap = Math.ceil(tr.length * TR_GAP_K);
   }
+
 
   function ensureQueue() {
     while (queue.length < BUFFER_TARGET) {
@@ -159,8 +160,16 @@
       var times = INJECT_MIN + Math.floor(Math.random() * (INJECT_MAX - INJECT_MIN + 1));
       for (var i = 0; i < times; i++) {
         var pos = 4 + Math.floor(Math.random() * Math.max(1, Math.min(queue.length, BUFFER_TARGET - 8)));
+        // не рвём слова: если точка попала внутрь слова — сдвигаем за его конец
+        for (var wi = 0; wi < wordAnns.length; wi++) {
+          var an = wordAnns[wi];
+          if (pos > an.start && pos < an.start + an.len) pos = an.start + an.len;
+        }
         if (queue[pos - 1] === c && queue[pos - 2] === c) pos++;
         queue.splice(pos, 0, c);
+        // вставка сдвинула всё правее pos — поправляем привязку слов
+        for (var ai = 0; ai < wordAnns.length; ai++)
+          if (wordAnns[ai].start >= pos) wordAnns[ai].start++;
       }
     });
     save(); syncSelects(); renderStats(); renderLine();
