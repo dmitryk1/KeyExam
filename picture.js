@@ -12,7 +12,7 @@
 
   var canvas = null, ctx = null;
   var img = null;                 // Image или canvas-заглушка
-  var imgIndex = Math.floor(Math.random() * 999) + 1;
+  var imgIndex = 0;
   var density = DENSITY_MIN + Math.floor(Math.random() * (DENSITY_MAX0 - DENSITY_MIN + 1));
   var errInRow = 0, stepIdx = 0;
   var opened = {};                // индекс -> true
@@ -26,6 +26,20 @@
   var viewer = null;              // окно просмотра
   var viewerFit = null, viewerEsc = null;
   var viewing = false;
+
+  var SEEN_KEY = 'keyexam_seen';
+  var seen = [];
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { seen = []; }
+  function saveSeen() {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  }
+  // Случайный номер среди ещё не показанных; если показаны все 999 — начинаем заново
+  function nextIndex() {
+    if (seen.length >= 999) { seen = []; saveSeen(); }
+    var n;
+    do { n = Math.floor(Math.random() * 999) + 1; } while (seen.indexOf(n) >= 0);
+    return n;
+  }
 
   function pad(n) { var s = String(n); while (s.length < 3) s = '0' + s; return s; }
   function openedCount() { var n = 0, t = cols * rows; for (var i = 0; i < t; i++) if (opened[i]) n++; return n; }
@@ -173,9 +187,9 @@
 
   function loadNext() {
     pushHistory();               // текущая картинка уходит в историю ДО смены
-    var next = imgIndex;
-    while (next === imgIndex) next = Math.floor(Math.random() * 999) + 1;
-    imgIndex = next;
+    imgIndex = nextIndex();
+    seen.push(imgIndex);
+    saveSeen();
     img = null;
     picRect = null;
     opened = {};
@@ -231,5 +245,6 @@
   }
 
   global.Picture = { init: init, registerPress: registerPress, resize: resize,
-    isViewing: function () { return viewing; } };
+    isViewing: function () { return viewing; },
+    resetSeen: function () { seen = []; saveSeen(); } };
 })(window);

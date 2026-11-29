@@ -87,7 +87,7 @@ body {
 }
 .kb-rus {
   position: absolute; bottom: 0; right: 2px;
-  background:rgba(40, 94, 165, 0.555);/* #a6d9ff;*/ border-radius: 4px;
+  background: rgba(84, 200, 130, 0.55); border-radius: 4px;
   padding: 0 2px; font-size: 17px; line-height: 1.1;
 }
 /* затемнение «чужого» алфавита по режиму */
@@ -96,12 +96,13 @@ body[data-mode="ru"] .kb-lat { color: #999; }
 .kb-bump { text-decoration: underline; border-color: #000;}
 .kb-bump .kb-lat, .kb-bump .kb-rus { font-weight: 900; }
 
-/* зоны пальцев: мизинец темнее, указательный светлее */
-.kb-f0 { background: #c2b9a2; }
-.kb-f1 { background: #cbc3ae; }
-.kb-f2 { background: #d4cdb9; }
-.kb-f3 { background: #dcd6c6; }
-.kb-f4 { background: #cfc9b8; }
+/* зоны пальцев: каждый палец — свой цвет */
+.kb-f0 { background: #ff7a63; }  /* мизинец — насыщенный лососевый */
+.kb-f1 { background: #ffb43e; }  /* безымянный — яркий оранжевый */
+.kb-f2 { background: #ffe03d; }  /* средний — насыщенный жёлтый */
+.kb-f3 { background: #9fd455; }  /* указательный — яркий салатовый */
+.kb-f4 { background: #cfc9b8; }  /* большой — не трогаем */
+
 
 .kb-required { background: #3c6; border-color: #183; }
 .kb-pressed {
