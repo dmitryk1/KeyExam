@@ -25,13 +25,13 @@ body {
 #red {
   font-size: 2.4em; font-family: "Courier New", Courier, monospace;
   background: #fff; border: 6px solid #0054e3; border-radius: 15px;
-  overflow: hidden; height: 1.5em; display: flex;
+  overflow: hidden;   height: 2.25em; display: flex;
 }
 /* левая половина строки не используется: набранное идёт за курсором */
 #leftRed { display: none; }
 #redRight {
   flex: 1; white-space: pre; overflow: hidden;
-  padding: 0 6px; line-height: 1.4;
+  padding: .6em 6px 0; line-height: 1.4;
 }
 /* подкраска алфавитов в строке */
 .ch-en { background: #fcd7e2; border-radius: 4px; }
@@ -155,4 +155,15 @@ body[data-mode="ru"] .kb-lat { color: #999; }
   position: absolute; top: 10px; right: 16px;
   color: #fff; font: 15px arial, tahoma, verdana; opacity: .75;
   text-shadow: 0 0 6px #000; pointer-events: none;
+}
+
+/* слово-обёртка и его перевод над ним */
+.wordWrap { position: relative; display: inline-block; }
+.wordTr {
+  position: absolute; left: 0; bottom: 100%;
+  white-space: nowrap;
+  font-size: .5em; line-height: 1.15;
+  color: #ffe08a;
+  text-shadow: 0 1px 3px rgba(0,0,0,.7);
+  z-index: 2; pointer-events: none;
 }
